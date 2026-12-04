@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Troque pelo e-mail da sua conta no Firebase Authentication.
+    function admin() {
+      return request.auth != null && request.auth.token.email in ['willnunes.neto76@gmail.com'];
+    }
+    match /propostas/{id} {
+      // O cliente lê só a proposta do link (sem listar), enquanto ela não expirou.
+      allow get: if admin() || resource.data.expira == null || resource.data.expira > request.time;
+      allow list: if admin();
+      allow create, update, delete: if admin();
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0b0b">
+<title>Proposta de plano de saúde</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="proposta.css">
+</head>
+<body>
+<div id="out"></div><p id="st" style="padding:60px 20px;text-align:center;color:#666">Carregando proposta…</p>
+<script src="firebase-config.js"></script>
+<script src="proposta-core.js"></script>
+<script type="module">
+const st=document.getElementById("st");
+try{
+ const id=new URLSearchParams(location.search).get("id");
+ if(!id||/COLE_/.test(JSON.stringify(window.FIREBASE_CONFIG||"COLE_")))throw 0;
+ const {initializeApp}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+ const {getFirestore,doc,getDoc}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+ const db=getFirestore(initializeApp(window.FIREBASE_CONFIG));
+ const s=await getDoc(doc(db,"propostas",id));
+ if(!s.exists())throw 1;
+ setD(JSON.parse(s.data().dados));migra();
+ st.remove();document.title="Proposta para "+(D.cliente||"");render();
+}catch(e){st.textContent="Esta proposta não está disponível. O link pode ter expirado: peça um novo ao seu corretor."}
+</script>
+</body>
+</html>

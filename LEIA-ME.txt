@@ -1,0 +1,22 @@
+PROPOSTAS COM FIREBASE - v16
+
+Arquivos (todos vão para o mesmo repositório do GitHub Pages):
+  index.html         página que o cliente abre (?id=codigo)
+  painel.html        seu painel (login e-mail/senha)
+  proposta-core.js   visual e cálculos da proposta
+  painel.js          editor, importações, salvar, lista e resumo
+  proposta.css       estilos
+  firebase-config.js dados do seu projeto Firebase (preencher)
+  capa.jpg           (opcional) imagem de capa
+  firestore.rules / firebase.json   regras e configuração do Firestore
+
+Passo a passo:
+1. Firebase: crie o projeto, ative o Firestore (modo produção) e o Authentication (E-mail/senha).
+2. Authentication > Usuários: crie o seu usuário (e-mail e senha).
+   Em Configurações > Ações do usuário, desative "Ativar criação (cadastro)".
+3. Configurações do projeto > Seus apps > Web: copie os dados para firebase-config.js.
+4. Abra firestore.rules e troque COLE_SEU_EMAIL_AQUI pelo e-mail do passo 2.
+5. Publique as regras:  firebase deploy --only firestore:rules
+6. Envie todos os arquivos para o GitHub (repositório com Pages ativo).
+7. Abra .../painel.html, entre, importe a cotação, escolha os hospitais e clique em
+   "Resumo para o cliente" (salva a proposta, gera o link e monta a mensagem).

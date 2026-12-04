@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0b0b">
+<title>Painel de propostas</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="proposta.css">
+<style>dialog{border:0;border-radius:8px;max-width:680px;width:92vw;padding:20px;color:#0b0b0b}dialog::backdrop{background:rgba(0,0,0,.55)}#login{max-width:380px;margin:80px auto;padding:0 20px}#login input{margin-bottom:10px}</style>
+</head>
+<body>
+<div id="login"><h2>Painel de propostas</h2><p class="sub">Entre para criar e enviar propostas.</p>
+<label>E-mail<input id="lemail" type="email" autocomplete="username"></label>
+<label>Senha<input id="lsenha" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')entrar()"></label>
+<p><button type="button" onclick="entrar()" style="background:#ffb238;color:#0b0b0b;padding:8px 22px">Entrar</button></p><p id="lmsg" class="note"></p></div>
+<div id="ed" hidden></div><div id="out" hidden></div>
+<dialog id="dlg"><div id="dlgc"></div></dialog>
+<script src="firebase-config.js"></script>
+<script src="proposta-core.js"></script>
+<script src="painel.js"></script>
+<script type="module">
+if(/COLE_/.test(JSON.stringify(window.FIREBASE_CONFIG||"COLE_"))){document.getElementById("lmsg").textContent="Preencha o arquivo firebase-config.js com os dados do seu projeto Firebase."}
+else{
+const {initializeApp}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+const {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+const {getFirestore,doc,getDoc,setDoc,deleteDoc,collection,query,orderBy,limit,getDocs,serverTimestamp,Timestamp}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+const app=initializeApp(window.FIREBASE_CONFIG),auth=getAuth(app),db=getFirestore(app);
+window.FB={
+ login:(e,p)=>signInWithEmailAndPassword(auth,e,p),
+ logout:()=>signOut(auth),
+ async save(id,D,dias,novo){const pub={...D};["zapCliente","msg","validade"].forEach(k=>delete pub[k]);
+  const data={cliente:D.cliente||"",dados:JSON.stringify(pub),totais:D.planos.map((_,i)=>tot(i)),atualizadoEm:serverTimestamp(),expira:dias>0?Timestamp.fromMillis(Date.now()+dias*864e5):null};
+  if(novo)data.criadoEm=serverTimestamp();
+  await setDoc(doc(db,"propostas",id),data,{merge:true})},
+ async load(id){const s=await getDoc(doc(db,"propostas",id));if(!s.exists())throw new Error("não encontrada");const x=s.data(),ex=x.expira?x.expira.toDate():null;
+  return{D:JSON.parse(x.dados),dias:ex?Math.max(1,Math.ceil((ex-Date.now())/864e5)):0}},
+ async list(){const q=await getDocs(query(collection(db,"propostas"),orderBy("atualizadoEm","desc"),limit(40)));
+  return q.docs.map(d=>{const x=d.data();return{id:d.id,cliente:x.cliente||"(sem nome)",data:x.atualizadoEm?x.atualizadoEm.toDate():null,expira:x.expira?x.expira.toDate():null}})},
+ remove:id=>deleteDoc(doc(db,"propostas",id))};
+onAuthStateChanged(auth,u=>window.onAuth(u));
+}
+</script>
+</body>
+</html>
