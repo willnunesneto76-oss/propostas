@@ -13,7 +13,25 @@ const CE=[["cons","Consultas eletivas",12],["ps","Consulta em pronto-socorro",1]
 const PF={A:{cons:30,ps:80,eb:20,ee:100,pb:35,pe:140,ter:60,int:180},B:{cons:30,ps:90,eb:25,ee:110,pb:60,pe:150,ter:60,int:220},C:{cons:55,ps:130,eb:35,ee:130,pb:60,pe:170,ter:70,int:400},D:{cons:90,ps:200,eb:45,ee:150,pb:80,pe:200,ter:90,int:550},E:{cons:100,ps:220,eb:50,ee:160,pb:100,pe:220,ter:100,int:600}};
 const perfSel=(i,v)=>`<select data-p="${i}.perfil"><option value="">Não definida</option>${Object.entries(PF).map(([k,f])=>`<option value="${k}"${v==k?" selected":""}>${k}: consulta R$ ${f.cons} · PS R$ ${f.ps} · terapia R$ ${f.ter} · internação R$ ${f.int}</option>`).join("")}</select>`;
 function autoPerfil(p){if(!p.perfil&&/^prata ii$/i.test(String(p.nome||"").trim())&&/amil/i.test(p.op||""))p.perfil="B"}
-function parseHosp(){return lines(D.hosp).map(r=>{const a=r[0].split(" :: "),nm=a.pop(),rg=a[0]||"",k=rg.indexOf(" - ");return{nm,cy:k>0?rg.slice(0,k):rg,sb:k>0?rg.slice(k+3):"",c:r.slice(1)}})}
+// Cidade do filtro: é a que aparece embaixo do nome do hospital (depois do " — ").
+// Nas capitais abaixo, o texto depois do " — " é o bairro: mostra-se só a cidade do começo da linha.
+const CAPITAIS=/^(Belo Horizonte|São Paulo|Rio de Janeiro|Brasília|Curitiba|Porto Alegre|Salvador|Recife|Fortaleza|Goiânia|Campinas)$/i;
+// Começo de linha que na verdade é pedaço de nome de hospital quebrado na importação
+const NAO_E_CIDADE=/^(H |Hosp|Sta |Santa Casa|Casa de |Inst )|-$|^Minas Gerais$/;
+// Cidades que chegaram cortadas na importação
+const CORRIGE={"Indaia":"Dores do Indaiá","Vitória":"Santa Vitória","Gonçalo do Sapucai":"São Gonçalo do Sapucaí","Sebastiao do Paraiso":"São Sebastião do Paraíso"};
+function parseHosp(){return lines(D.hosp).map(r=>{const a=r[0].split(" :: ");let nm=a.pop();const rg=a[0]||"",k=rg.indexOf(" - ");
+ let cy=k>0?rg.slice(0,k):rg,sb=k>0?rg.slice(k+3):"";
+ const[nome,local]=nm.split(" — ");
+ if(CAPITAIS.test(cy)){if(sb==="Minas Gerais")sb=""}
+ else if(local||NAO_E_CIDADE.test(rg)){
+  const sc=nome.match(/^Sta Casa de Misericórdia de (.+)$/);
+  cy=local||(sc?sc[1]:nome);cy=CORRIGE[cy]||cy;sb="";
+  if(nome==="MG"&&/-$/.test(rg))nm=`${rg} MG — ${local}`;
+ }
+ return{nm,cy,sb:cy==="São Paulo"?sb:"",c:r.slice(1)}})}
+// Texto embaixo do hospital: em São Paulo, bairro e zona; nas demais, só a cidade
+function localHosp(h){return h.cy==="São Paulo"?[h.nm.split(" — ")[1],h.sb].filter(Boolean).join(" · "):h.cy}
 const FX=["0-18","19-23","24-28","29-33","34-38","39-43","44-48","49-53","54-58","59+"];
 const brl=n=>(+n||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -39,8 +57,8 @@ function render(){
  const hu=/^\s*(https?:\/\/|[\w./-]+\.(jpe?g|png|webp|avif)\s*$)/i.test(D.hero||"")?String(D.hero).trim().replace(/['"()\s]/g,c=>encodeURIComponent(c)):"";
  const rowsL=lines(D.lab).map(r=>`<tr><td>${esc(r[0])}${pls.map((_,i)=>`<td>${esc(r[i+1]||"não tem")}`).join("")}</tr>`).join("");
  const HR=parseHosp(),fav=new Set(D.fav||[]);
- const rowsH=HR.map(h=>`<tr${fav.has(h.nm)?" class=fav":""} data-c="${esc(h.cy)}" data-s="${esc(h.sb)}" data-n="${esc(h.nm.toLowerCase())}"><td>${esc(h.nm.split(" — ")[0])}${(()=>{const bs=[h.nm.split(" — ")[1],h.sb].filter(Boolean).join(" · ");return bs?`<small style="display:block;color:var(--mut)">${esc(bs)}</small>`:""})()}${fav.has(h.nm)?'<span class=star>★ Escolhido</span>':""}${pls.map((_,i)=>`<td>${esc(h.c[i]||"não tem")}`).join("")}</tr>`).join("");
- const cities=[...new Set(HR.map(h=>h.cy).filter(Boolean))];
+ const rowsH=HR.map(h=>`<tr${fav.has(h.nm)?" class=fav":""} data-c="${esc(h.cy)}" data-s="${esc(h.sb)}" data-n="${esc(h.nm.toLowerCase())}"><td>${esc(h.nm.split(" — ")[0])}${(()=>{const bs=localHosp(h);return bs?`<small style="display:block;color:var(--mut)">${esc(bs)}</small>`:""})()}${fav.has(h.nm)?'<span class=star>★ Escolhido</span>':""}${pls.map((_,i)=>`<td>${esc(h.c[i]||"não tem")}`).join("")}</tr>`).join("");
+ const cities=[...new Set(HR.map(h=>h.cy).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
  const filtHtml=`<div class=fl><input id=hq type=search placeholder="Buscar hospital pelo nome" aria-label="Buscar hospital pelo nome">${cities.length>1?`<div class=chips id=hc><button type=button class=on aria-pressed=true data-c="">Todas</button>${cities.map(c=>`<button type=button aria-pressed=false data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div>`:""}<div class=chips id=hs></div><p class=note id=hn></p></div>`;
  const cards=pls.map((p,i)=>`<div class="card ${i==best&&pls.length>1?"best":""}">${i==best&&pls.length>1?'<span class=tag>MENOR PREÇO</span>':""}<small>${esc(p.op)}</small><div><b>${esc(p.nome)}</b></div><div class=big>${brl(T[i])}</div><small>por mês, ${nv?`todas as ${nv} vidas`:"total do grupo"}</small>
  ${[["Produto","prod"],["Acomodação","acom"],["Abrangência","abr"],["Coparticipação","copart"],["Hospitais","hosp"],["Laboratórios","labs"],["Reembolso","remb"]].filter(([l,k])=>p[k]).map(([l,k])=>`<div class=kv><span>${l}</span><span>${esc(p[k])}</span></div>`).join("")}</div>`).join("");
@@ -53,7 +71,7 @@ function render(){
  const favN=pls.map((_,i)=>FV.filter(h=>covd(h,i)).length),favMax=Math.max(0,...favN);
  const favHtml=FV.length?`<section><div class=w><h2>Os hospitais que você escolheu</h2><p class=sub>Veja em quais planos cada hospital está na rede.</p>
  <div class=cards>${pls.map((p,i)=>`<div class="card ${favN[i]==favMax&&favMax>0?"best":""}">${favN[i]==favMax&&favMax>0?`<span class=tag>${favMax==FV.length?"COBRE TODOS":"COBRE MAIS"}</span>`:""}<small>${esc(p.op)}</small><div><b>${esc(p.nome)}</b></div><div class=big>${favN[i]} de ${FV.length}</div><small>hospitais escolhidos na rede</small></div>`).join("")}</div>
- <div class=tw><table><thead><tr><th>Hospital${head}</tr></thead><tbody>${FV.map(h=>{const bs=[h.nm.split(" — ")[1],h.sb].filter(Boolean).join(" · ");return`<tr><td>${esc(h.nm.split(" — ")[0])}${bs?`<small style="display:block;color:var(--mut)">${esc(bs)}</small>`:""}${pls.map((_,i)=>covd(h,i)?`<td><b class=ok>✓ ${esc(h.c[i])}</b>`:`<td class=no>não tem`).join("")}</tr>`}).join("")}</tbody></table></div></div></section>`:"";
+ <div class=tw><table><thead><tr><th>Hospital${head}</tr></thead><tbody>${FV.map(h=>{const bs=localHosp(h);return`<tr><td>${esc(h.nm.split(" — ")[0])}${bs?`<small style="display:block;color:var(--mut)">${esc(bs)}</small>`:""}${pls.map((_,i)=>covd(h,i)?`<td><b class=ok>✓ ${esc(h.c[i])}</b>`:`<td class=no>não tem`).join("")}</tr>`}).join("")}</tbody></table></div></div></section>`:"";
  const wa=`https://wa.me/${waNum(D.whats)}?text=${encodeURIComponent("Olá "+D.corretor+", vi a proposta e quero seguir com o plano.")}`;
  $("#out").innerHTML=`
  <div class="hero${hu?" img":""}"${hu?` style="--img:url('${hu}')"`:""}><div class=w><small>Proposta para ${esc(D.cliente)}</small><h1>Seu plano de saúde, comparado lado a lado</h1></div></div>
@@ -69,11 +87,11 @@ function render(){
  if(HR.length){let C="",S="";const q=$("#hq"),rows=[...document.querySelectorAll("#out tr[data-c]")];
   const on=(box,b)=>{box.querySelectorAll("button").forEach(x=>{x.classList.toggle("on",x===b);x.setAttribute("aria-pressed",x===b)})};
   const apply=()=>{const t=(q.value||"").toLowerCase();let n=0;rows.forEach(r=>{const ok=(!C||r.dataset.c==C)&&(!S||r.dataset.s==S)&&(!t||r.dataset.n.includes(t));r.hidden=!ok;if(ok)n++});$("#hn").textContent=n+" de "+rows.length+" hospitais"};
-  const subs=()=>C?[...new Set(HR.filter(h=>h.cy==C).map(h=>h.sb).filter(Boolean))]:[];
+  const subs=()=>{const c=C||(cities.length==1?cities[0]:"");return c?[...new Set(HR.filter(h=>h.cy==c).map(h=>h.sb).filter(Boolean))]:[]};
   const draw=()=>{const l=subs();$("#hs").innerHTML=l.length>1?`<button type=button class=on aria-pressed=true data-s="">Todas as zonas</button>`+l.map(z=>`<button type=button aria-pressed=false data-s="${esc(z)}">${esc(z)}</button>`).join(""):""};
   $("#out .fl").onclick=ev=>{const b=ev.target.closest("button");if(!b)return;
    if(b.dataset.c!==undefined){C=b.dataset.c;S="";on($("#hc"),b);draw()}else if(b.dataset.s!==undefined){S=b.dataset.s;on($("#hs"),b)}apply()};
-  q.oninput=apply;apply()}
+  q.oninput=apply;draw();apply()}
  document.querySelectorAll("#out section").forEach((x,i)=>x.classList.add(i%2?"dk":"lt"));
  if(hasCop){
   const calc=()=>{const q=CE.map((_,j)=>+$(`[data-q="${j}"]`).value||0);
