@@ -10,6 +10,59 @@ try{const s=localStorage.getItem("prop_v2");if(s)D=JSON.parse(s)}catch(e){}
 migra();
 function refreshFav(){const b=$("#favl");if(!b)return;const f=new Set(D.fav||[]),HL=parseHosp();
  b.innerHTML=HL.length?HL.map(h=>`<label data-n="${esc(h.nm.toLowerCase())}"><input type=checkbox data-fav="${esc(h.nm)}"${f.has(h.nm)?" checked":""}> ${esc(h.nm)}</label>`).join(""):"<small>Importe a rede credenciada para escolher hospitais.</small>"}
+// Lê a tabela "Regras de Coparticipação" colada da cotação
+function parseCopAmil(t){
+ const s=String(t||"").replace(/\s+/g," ").trim();
+ const LB=[["cons",/Consultas eletivas/],["ps",/Consultas PS/],["eb",/Exames b[áa]sicos/],["ee",/Exames especiais/],["pb",/Procedimentos b[áa]sicos/],["pe",/Procedimentos especiais/],["ter",/Fisioterapia/],["fono",/Fonoaudiologia/],["nut",/Nutri[cç][aã]o/],["psi",/Psicoterapia/],["to",/Terapia ocupacional/],["int",/Interna[cç][aã]o\*?/]];
+ const pos=LB.map(([k,r])=>{const m=r.exec(s);return m?{k,i:m.index,e:m.index+m[0].length}:null});
+ if(pos.some(x=>!x))return null;
+ let pre=s.slice(0,pos[0].i);const ip=pre.lastIndexOf("Procedimentos");if(ip<0)return null;
+ let head=pre.slice(ip+13);const ordem=[head.search(/Parcial/i),head.search(/Total/i)];
+ head=head.replace(/Coparticipa[cç][aã]o\s+(Parcial|Total)/gi," ").replace(/\s+/g," ").trim();
+ const nomes=head.split(/(?<=Platinum)\s+|(?<=Ouro)\s+(?=Platinum|Bronze)|(?<=Mais)\s+(?=Prata|Platinum)/).map(x=>x.trim().replace(/,$/,"")).filter(Boolean);
+ const n=nomes.length;if(n<2)return null;
+ const TK=/(?:^|\s)(-)(?=\s|$)|\d+%\s*limitado a\s*R\$\s*([\d.]+,\d{2})|R\$\s*([\d.]+,\d{2})/g;
+ const rows={};
+ for(let q=0;q<pos.length;q++){const seg=s.slice(pos[q].e,q+1<pos.length?pos[q+1].i:s.length),v=[];let m;TK.lastIndex=0;
+  while((m=TK.exec(seg))&&v.length<n)v.push(m[1]?0:num(m[2]||m[3]));
+  if(v.length<n)return null;rows[pos[q].k]=v}
+ let g=ordem[0]>=0&&(ordem[1]<0||ordem[0]<ordem[1])?"p":"t";
+ const op=/amil/i.test(s)?"Amil":"";
+ const cols=nomes.map((nm,j)=>{const c={g,op,tier:1,nome:nm,v:{}};
+  ["cons","ps","eb","ee","pb","pe","int"].forEach(k=>c.v[k]=rows[k][j]);
+  c.v.ter=Math.max(rows.ter[j],rows.fono[j],rows.nut[j],rows.psi[j],rows.to[j]);
+  if(/platinum/i.test(nm)&&g=="p"&&j<n-1)g="t";return c});
+ return{cols}}
+// SulAmérica: Linha | Procedimentos | Coparticipação | Direto Clássico Especial Executivo (linhas 515 e 506)
+function parseCopSul(t){
+ const s=String(t||"").replace(/\s+/g," ").trim();
+ const h=s.match(/Procedimentos Coparticipa[cç][aã]o ((?:[^\d\s]+ ){2,6}?)(?=\d{3} )/);if(!h)return null;
+ const nomes=h[1].trim().split(" "),n=nomes.length,V="(?:-|R\\$ ?[\\d.]+,\\d{2})";
+ const re=new RegExp("(\\d{3}) (.+?) (-|\\d+% do valor do evento) ((?:"+V+" ?){"+n+"})","g");
+ const KS=[["cons",/Consultas eletivas/i],["ps",/pronto[- ]socorro/i],["eb",/complementares A/i],["ee",/complementares B/i],["pb",/ambulatoriais/i],["ter",/Terapias/i],["int",/Interna/i]];
+ const R={};let m;
+ while((m=re.exec(s))){const k=(KS.find(([k,r])=>r.test(m[2]))||[])[0];if(!k)continue;
+  const v=m[4].trim().split(" ").reduce((a,x)=>{if(x==="-")a.push(null);else if(x==="R$")a.push("$");else if(a[a.length-1]==="$")a[a.length-1]=num(x);else a.push(num(x.replace("R$","")));return a},[]);
+  if(v.length!=n)continue;(R[k]=R[k]||{})[m[1]]=v}
+ if(!R.cons)return null;
+ const base=Object.values(R).some(o=>o["515"])?"515":Object.keys(R.cons)[0],dif=new Set();
+ const cols=nomes.map((nm,j)=>{const c={g:"t",op:"SulAmérica",nome:nm,v:{}};
+  for(const k in R){const o=R[k],u=o[base]||Object.values(o)[0];c.v[k]=u[j]==null?0:u[j];
+   Object.keys(o).forEach(l=>{if(l!==base&&o[l][j]!==u[j])dif.add(nm)})}return c});
+ return{cols,nota:"SulAmérica: usei a linha "+base+(dif.size?" (a outra linha difere em "+[...dif].join(", ")+")":" (as linhas são iguais)")}}
+function parseCop(t){
+ const seg=String(t||"").split(/(?=Regras de Coparticipa[cç][aã]o)/i).filter(x=>x.trim()),cols=[],notas=[];
+ (seg.length?seg:[String(t||"")]).forEach(x=>{const r=/Linha\s+Procedimentos/i.test(x)?parseCopSul(x):parseCopAmil(x);
+  if(r){cols.push(...r.cols);if(r.nota)notas.push(r.nota)}});
+ return cols.length?{cols,nota:notas.join(" ")}:null}
+function copRotulo(c){return (c.op?c.op+" · ":"")+(c.g=="p"?"Parcial":"Total")+" · "+c.nome}
+function refreshCop(){const b=$("#copsel");if(!b)return;const T=D.copTab;
+ $("#copst").textContent=T?T.cols.length+" colunas lidas: "+T.cols.map(copRotulo).join(" | ")+(T.nota?". "+T.nota:""):"Nenhuma tabela lida: o exemplo usa a tabela padrão do sistema.";
+ b.innerHTML=T?D.planos.map((p,i)=>`<div><label>${esc(p.op)} ${esc(p.nome)}<select data-copcol="${i}"><option value="">Automática (pelo nome do plano)</option>${T.cols.map((c,j)=>`<option value="${j}"${String(p.copCol)===String(j)?" selected":""}>${esc(copRotulo(c))}</option>`).join("")}</select></label></div>`).join(""):""}
+function refreshCid(){const b=$("#cidl");if(!b)return;
+ const cs=[...new Set(parseHosp().map(h=>h.cy).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+ D.cidSel=(D.cidSel||[]).filter(x=>cs.includes(x));const s=new Set(D.cidSel);
+ b.innerHTML=cs.length?`<p style="margin:0 0 8px;font-size:13px;color:#666">${s.size?s.size+" de "+cs.length+" cidades marcadas: só elas aparecem para o cliente.":"Nenhuma marcada: todas as "+cs.length+" cidades aparecem para o cliente."} <button type=button data-cidclear>Limpar seleção</button></p>`+cs.map(c=>`<label><input type=checkbox data-cid="${esc(c)}"${s.has(c)?" checked":""}> ${esc(c)}</label>`).join(""):"<small>Importe a rede credenciada para escolher as cidades.</small>"}
 function editor(){
  D.planos.forEach(autoPerfil);
  const e=$("#ed");
@@ -23,22 +76,26 @@ function editor(){
  ${pl}${fx}
  <fieldset><legend>Outros benefícios (um por linha: Benefício; plano 1; plano 2; plano 3)</legend><textarea data-k="bene">${esc(D.bene)}</textarea></fieldset>
  <fieldset><legend>Rede credenciada (Região :: Hospital — bairro; plano 1; plano 2; plano 3. A região é opcional)</legend><textarea data-k="hosp">${esc(D.hosp)}</textarea></fieldset>
+ <fieldset><legend>Regras de coparticipação (cole a tabela da cotação)</legend><textarea data-k="copTxt" style="min-height:110px" placeholder="Cole aqui o texto &quot;Regras de Coparticipação&quot; da cotação">${esc(D.copTxt)}</textarea><p id=copst style="font-size:13px;color:#666"></p><div class=g id=copsel></div></fieldset>
+ <fieldset><legend>Cidades exibidas ao cliente</legend><div id=cidl class=favl></div></fieldset>
  <fieldset><legend>Hospitais de interesse do cliente</legend><input id=favq placeholder="Buscar hospital na rede importada"><div id=favl class=favl></div></fieldset>
  <fieldset><legend>Laboratórios (Nome; plano 1; plano 2; plano 3)</legend><textarea data-k="lab">${esc(D.lab)}</textarea></fieldset>
  <fieldset><legend>Legenda das siglas da rede (SIGLA: descrição, uma por linha)</legend><textarea data-k="legenda" style="min-height:150px">${esc(D.legenda||LEG)}</textarea></fieldset>
  
  <fieldset><legend>Serviços inclusos (Título: descrição)</legend><textarea data-k="extras">${esc(D.extras)}</textarea></fieldset></div>`;
  e.oninput=ev=>{const t=ev.target;
-  if(t.dataset.k)D[t.dataset.k]=t.value;
+  if(t.dataset.k){D[t.dataset.k]=t.value;if(t.dataset.k=="hosp")refreshCid();if(t.dataset.k=="copTxt"){const r=parseCop(t.value);if(r)D.copTab=r;else if(!t.value.trim())D.copTab=null;refreshCop()}}
+  else if(t.dataset.copcol!==undefined){D.planos[t.dataset.copcol].copCol=t.value;refreshCop()}
+  else if(t.dataset.cid!==undefined){const n=t.dataset.cid;D.cidSel=(D.cidSel||[]).filter(x=>x!==n);if(t.checked)D.cidSel.push(n);refreshCid()}
   else if(t.dataset.p){const[i,k]=t.dataset.p.split(".");D.planos[i][k]=t.value}
   else if(t.dataset.f){const[j,k]=t.dataset.f.split(".");if(k=="n")D.faixas[j].n=+t.value;else D.faixas[j].v[+k.slice(1)]=+t.value}
   else if(t.dataset.fav!==undefined){const n=t.dataset.fav;D.fav=(D.fav||[]).filter(x=>x!==n);if(t.checked)D.fav.push(n)}
   else if(t.id=="favq"){const q=t.value.toLowerCase();document.querySelectorAll("#favl label").forEach(l=>l.hidden=!!q&&!l.dataset.n.includes(q));return}
   save()};
- refreshFav();
+ refreshFav();refreshCid();refreshCop();
  $("#add",e).onclick=()=>{if(D.planos.length<3){D.planos.push({op:"",nome:"",acom:"",abr:"",copart:"",remb:""});D.faixas.forEach(f=>f.v.push(0));save();editor();render()}};
  $("#rm",e).onclick=()=>{if(D.planos.length>1){D.planos.pop();D.faixas.forEach(f=>f.v.pop());save();editor();render()}};
- $("#cpbtn",e).onclick=()=>{const r=parseCompleta($("#cp",e).value);
+ $("#cpbtn",e).onclick=()=>{const ct=parseCop($("#cp",e).value);if(ct){D.copTab=ct;const tx=$("#cp",e).value,ir=tx.search(/Regras de Coparticipa/i);D.copTxt=ir>=0?tx.slice(ir):tx}const r=parseCompleta($("#cp",e).value);
   if(!r||!r.planos.length){$("#msg").textContent="Não reconheci o comparativo colado.";return}
   const N=Math.min(3,r.planos.length);r.planos=r.planos.slice(0,N);r.faixas.forEach(x=>x.v=x.v.slice(0,N));
   const so=r.qtds.length&&r.qtds.length==r.faixas.length?{n:r.qtds,amb:false,fromDoc:true}:solveN(r),old=D.planos;
@@ -70,7 +127,8 @@ function editor(){
   const n=pp.slice(0,3);D.planos=n;D.faixas.forEach(f=>{f.v=n.map(()=>0);f.n=0});
   const v=txt.match(/(\d+)\s*vidas/i);if(v)D.vidas=+v[1];
   save();editor();render();$("#msg").textContent=n.length+" plano(s) importado(s)."+(pp.length>3?" Só os 3 primeiros foram usados.":"")};
- $("#pv",e).onclick=()=>{refreshFav();render();$("#out").scrollIntoView()};
+ e.addEventListener("click",ev=>{if(ev.target.closest("[data-cidclear]")){D.cidSel=[];save();refreshCid()}});
+ $("#pv",e).onclick=()=>{refreshFav();refreshCid();refreshCop();render();$("#out").scrollIntoView()};
  $("#sv",e).onclick=async()=>{const u=await salvar();if(u){await copiar(u);aviso("Salva. Link copiado: "+u)}};
  $("#rs",e).onclick=async()=>{const u=await salvar();if(u)abrirResumo(u)};
  $("#ls",e).onclick=listar;
