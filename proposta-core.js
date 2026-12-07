@@ -43,6 +43,15 @@ function lines(t){return String(t||"").split("\n").map(l=>l.trim()).filter(Boole
 function tot(i){const x=D.faixas.reduce((a,f)=>a+(+f.n||0)*(+f.v[i]||0),0);return x>0?x:num(D.planos[i].total)}
 function vidas(){const x=D.faixas.reduce((a,f)=>a+(+f.n||0),0);return x>0?x:(+D.vidas||0)}
 function num(x){x=String(x??"").trim();if(x.includes(","))x=x.replace(/\./g,"").replace(",",".");return parseFloat(x)||0}
+// Coluna da tabela de coparticipação (D.copTab) que vale para o plano: escolhida à mão ou deduzida pelo nome (Bronze, Prata, Ouro, Platinum) e pelo tipo (parcial/total)
+function colCop(p,t){const T=D.copTab;if(!T||!T.cols)return null;
+ if(p.copCol!==undefined&&p.copCol!==""&&T.cols[+p.copCol])return T.cols[+p.copCol];
+ const nz=x=>String(x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(),g=t=="p"?"p":"t",nome=nz(p.nome);
+ const dele=T.cols.filter(c=>c.g==g&&(!c.op||nz(p.op).includes(nz(c.op))));
+ const em=dele.filter(c=>c.op&&!c.tier&&nome.includes(nz(c.nome)));if(em.length)return em[0];
+ const m=nome.match(/platinum|ouro|prata|bronze/);if(!m)return null;
+ const ok=dele.filter(c=>c.tier&&nz(c.nome).includes(m[0])),mais=/mais/.test(nome);
+ return ok.find(c=>/mais/.test(nz(c.nome))==mais)||ok[0]||null}
 function render(){
  D.planos.forEach(autoPerfil);
  const pls=D.planos, T=pls.map((_,i)=>tot(i)), best=T.indexOf(Math.min(...T)), nv=vidas();
@@ -56,7 +65,7 @@ function render(){
  const legHtml=`<div class=leg>${LU.map(([a,b])=>`<div><b>${esc(a)}</b> ${esc(b)}</div>`).join("")}</div>`;
  const hu=/^\s*(https?:\/\/|[\w./-]+\.(jpe?g|png|webp|avif)\s*$)/i.test(D.hero||"")?String(D.hero).trim().replace(/['"()\s]/g,c=>encodeURIComponent(c)):"";
  const rowsL=lines(D.lab).map(r=>`<tr><td>${esc(r[0])}${pls.map((_,i)=>`<td>${esc(r[i+1]||"não tem")}`).join("")}</tr>`).join("");
- const HR=parseHosp(),fav=new Set(D.fav||[]);
+ const HRall=parseHosp(),selC=new Set(D.cidSel||[]),HR=selC.size?HRall.filter(h=>selC.has(h.cy)):HRall,fav=new Set(D.fav||[]);
  const rowsH=HR.map(h=>`<tr${fav.has(h.nm)?" class=fav":""} data-c="${esc(h.cy)}" data-s="${esc(h.sb)}" data-n="${esc(h.nm.toLowerCase())}"><td>${esc(h.nm.split(" — ")[0])}${(()=>{const bs=localHosp(h);return bs?`<small style="display:block;color:var(--mut)">${esc(bs)}</small>`:""})()}${fav.has(h.nm)?'<span class=star>★ Escolhido</span>':""}${pls.map((_,i)=>`<td>${esc(h.c[i]||"não tem")}`).join("")}</tr>`).join("");
  const cities=[...new Set(HR.map(h=>h.cy).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
  const filtHtml=`<div class=fl><input id=hq type=search placeholder="Buscar hospital pelo nome" aria-label="Buscar hospital pelo nome">${cities.length>1?`<div class=chips id=hc><button type=button class=on aria-pressed=true data-c="">Todas</button>${cities.map(c=>`<button type=button aria-pressed=false data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div>`:""}<div class=chips id=hs></div><p class=note id=hn></p></div>`;
@@ -65,8 +74,10 @@ function render(){
  const rowsF=D.faixas.filter(f=>+f.n>0).map(f=>`<tr><td>${f.f}<td>${f.n}${pls.map((_,i)=>`<td class=r>${brl(f.v[i])}<small style="display:block;color:var(--mut)">${f.n} × ${brl(f.v[i]/1)}</small>`).join("")}</tr>`).join("");
  const cop=p=>{const t=String(p.copart||"").trim();return !t||/^(n|sem)/i.test(t)?"n":/parcial/i.test(t)?"p":"c"};
  const hasCop=pls.some(p=>cop(p)!="n");
- const cost=(p,k)=>{const t=cop(p);if(t=="n")return 0;const f=PF[p.perfil];if(!f)return null;return t=="p"&&k!="ter"?0:f[k]};
- const FV=(D.fav||[]).map(n=>HR.find(h=>h.nm===n)).filter(Boolean);
+ const cost=(p,k)=>{const t=cop(p);if(t=="n")return 0;
+  if(D.copTab){const col=colCop(p,t);if(!col)return null;const v=col.v[k];return v===undefined?null:v}
+  const f=PF[p.perfil];if(!f)return null;return t=="p"&&k!="ter"?0:f[k]};
+ const FV=(D.fav||[]).map(n=>HRall.find(h=>h.nm===n)).filter(Boolean);
  const covd=(h,i)=>{const c=String(h.c[i]||"").trim();return !!c&&!/^n[aã]o tem$/i.test(c)};
  const favN=pls.map((_,i)=>FV.filter(h=>covd(h,i)).length),favMax=Math.max(0,...favN);
  const favHtml=FV.length?`<section><div class=w><h2>Os hospitais que você escolheu</h2><p class=sub>Veja em quais planos cada hospital está na rede.</p>
@@ -97,7 +108,7 @@ function render(){
   const calc=()=>{const q=CE.map((_,j)=>+$(`[data-q="${j}"]`).value||0);
    $("#res").innerHTML=pls.map((p,i)=>{const t=cop(p),n=`${esc(p.op)} ${esc(p.nome)}`;
     if(t=="n")return`<div class=kv><span>${n}</span><b>${brl(T[i])} (sem coparticipação)</b></div>`;
-    if(!PF[p.perfil])return`<div class=kv><span>${n}</span><b>${brl(T[i])} + uso (tabela não definida)</b></div>`;
+    if(cost(p,"cons")===null)return`<div class=kv><span>${n}</span><b>${brl(T[i])} + uso (tabela não definida)</b></div>`;
     const u=CE.reduce((a,[k],j)=>a+q[j]*cost(p,k),0)/12;
     return`<div class=kv><span>${n}: mensalidade + até ${brl(u)}/mês de uso</span><b>até ${brl(T[i]+u)}/mês</b></div>`}).join("")};
   $("#out").querySelectorAll("[data-q]").forEach(i=>i.oninput=calc);calc();
