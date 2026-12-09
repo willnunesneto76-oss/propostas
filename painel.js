@@ -59,10 +59,14 @@ function copRotulo(c){return (c.op?c.op+" · ":"")+(c.g=="p"?"Parcial":"Total")+
 function refreshCop(){const b=$("#copsel");if(!b)return;const T=D.copTab;
  $("#copst").textContent=T?T.cols.length+" colunas lidas: "+T.cols.map(copRotulo).join(" | ")+(T.nota?". "+T.nota:""):"Nenhuma tabela lida: o exemplo usa a tabela padrão do sistema.";
  b.innerHTML=T?D.planos.map((p,i)=>`<div><label>${esc(p.op)} ${esc(p.nome)}<select data-copcol="${i}"><option value="">Automática (pelo nome do plano)</option>${T.cols.map((c,j)=>`<option value="${j}"${String(p.copCol)===String(j)?" selected":""}>${esc(copRotulo(c))}</option>`).join("")}</select></label></div>`).join(""):""}
+function refreshCidSum(){const s=$("#cids");if(!s)return;const n=(D.cidSel||[]).length;
+ s.innerHTML=n?`<b>Aparecem para o cliente (${n}):</b> `+D.cidSel.map(c=>`<button type=button data-cidx="${esc(c)}" title="Remover">${esc(c)} ×</button>`).join(" ")+` <button type=button data-cidclear>Limpar</button>`:"Nenhuma cidade marcada: <b>todas as cidades da rede aparecem</b> para o cliente."}
 function refreshCid(){const b=$("#cidl");if(!b)return;
  const cs=[...new Set(parseHosp().map(h=>h.cy).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
  D.cidSel=(D.cidSel||[]).filter(x=>cs.includes(x));const s=new Set(D.cidSel);
- b.innerHTML=cs.length?`<p style="margin:0 0 8px;font-size:13px;color:#666">${s.size?s.size+" de "+cs.length+" cidades marcadas: só elas aparecem para o cliente.":"Nenhuma marcada: todas as "+cs.length+" cidades aparecem para o cliente."} <button type=button data-cidclear>Limpar seleção</button></p>`+cs.map(c=>`<label><input type=checkbox data-cid="${esc(c)}"${s.has(c)?" checked":""}> ${esc(c)}</label>`).join(""):"<small>Importe a rede credenciada para escolher as cidades.</small>"}
+ b.innerHTML=cs.length?cs.map(c=>`<label data-n="${esc(c.toLowerCase())}"><input type=checkbox data-cid="${esc(c)}"${s.has(c)?" checked":""}> ${esc(c)}</label>`).join(""):"<small>Importe a rede credenciada para escolher as cidades.</small>";
+ const q=($("#cidq")||{}).value;if(q)b.querySelectorAll("label").forEach(l=>l.hidden=!l.dataset.n.includes(q.toLowerCase()));
+ refreshCidSum()}
 function editor(){
  D.planos.forEach(autoPerfil);
  const e=$("#ed");
@@ -77,7 +81,7 @@ function editor(){
  <fieldset><legend>Outros benefícios (um por linha: Benefício; plano 1; plano 2; plano 3)</legend><textarea data-k="bene">${esc(D.bene)}</textarea></fieldset>
  <fieldset><legend>Rede credenciada (Região :: Hospital — bairro; plano 1; plano 2; plano 3. A região é opcional)</legend><textarea data-k="hosp">${esc(D.hosp)}</textarea></fieldset>
  <fieldset><legend>Regras de coparticipação (cole a tabela da cotação)</legend><textarea data-k="copTxt" style="min-height:110px" placeholder="Cole aqui o texto &quot;Regras de Coparticipação&quot; da cotação">${esc(D.copTxt)}</textarea><p id=copst style="font-size:13px;color:#666"></p><div class=g id=copsel></div></fieldset>
- <fieldset><legend>Cidades exibidas ao cliente</legend><div id=cidl class=favl></div></fieldset>
+ <fieldset><legend>Cidades que aparecem na proposta do cliente</legend><input id=cidq placeholder="Buscar cidade na rede importada (ex.: Ribeirão Preto)"><p id=cids style="font-size:13px;margin:8px 0 0"></p><div id=cidl class=favl></div></fieldset>
  <fieldset><legend>Hospitais de interesse do cliente</legend><input id=favq placeholder="Buscar hospital na rede importada"><div id=favl class=favl></div></fieldset>
  <fieldset><legend>Laboratórios (Nome; plano 1; plano 2; plano 3)</legend><textarea data-k="lab">${esc(D.lab)}</textarea></fieldset>
  <fieldset><legend>Legenda das siglas da rede (SIGLA: descrição, uma por linha)</legend><textarea data-k="legenda" style="min-height:150px">${esc(D.legenda||LEG)}</textarea></fieldset>
@@ -86,7 +90,8 @@ function editor(){
  e.oninput=ev=>{const t=ev.target;
   if(t.dataset.k){D[t.dataset.k]=t.value;if(t.dataset.k=="hosp")refreshCid();if(t.dataset.k=="copTxt"){const r=parseCop(t.value);if(r)D.copTab=r;else if(!t.value.trim())D.copTab=null;refreshCop()}}
   else if(t.dataset.copcol!==undefined){D.planos[t.dataset.copcol].copCol=t.value;refreshCop()}
-  else if(t.dataset.cid!==undefined){const n=t.dataset.cid;D.cidSel=(D.cidSel||[]).filter(x=>x!==n);if(t.checked)D.cidSel.push(n);refreshCid()}
+  else if(t.dataset.cid!==undefined){const n=t.dataset.cid;D.cidSel=(D.cidSel||[]).filter(x=>x!==n);if(t.checked)D.cidSel.push(n);refreshCidSum()}
+  else if(t.id=="cidq"){const q=t.value.toLowerCase();document.querySelectorAll("#cidl label").forEach(l=>l.hidden=!!q&&!l.dataset.n.includes(q));return}
   else if(t.dataset.p){const[i,k]=t.dataset.p.split(".");D.planos[i][k]=t.value}
   else if(t.dataset.f){const[j,k]=t.dataset.f.split(".");if(k=="n")D.faixas[j].n=+t.value;else D.faixas[j].v[+k.slice(1)]=+t.value}
   else if(t.dataset.fav!==undefined){const n=t.dataset.fav;D.fav=(D.fav||[]).filter(x=>x!==n);if(t.checked)D.fav.push(n)}
@@ -127,7 +132,9 @@ function editor(){
   const n=pp.slice(0,3);D.planos=n;D.faixas.forEach(f=>{f.v=n.map(()=>0);f.n=0});
   const v=txt.match(/(\d+)\s*vidas/i);if(v)D.vidas=+v[1];
   save();editor();render();$("#msg").textContent=n.length+" plano(s) importado(s)."+(pp.length>3?" Só os 3 primeiros foram usados.":"")};
- e.addEventListener("click",ev=>{if(ev.target.closest("[data-cidclear]")){D.cidSel=[];save();refreshCid()}});
+ e.addEventListener("click",ev=>{const x=ev.target.closest("[data-cidx]");
+  if(ev.target.closest("[data-cidclear]")){D.cidSel=[];save();refreshCid()}
+  else if(x){D.cidSel=(D.cidSel||[]).filter(c=>c!==x.dataset.cidx);save();document.querySelectorAll("#cidl input").forEach(i=>i.checked=D.cidSel.includes(i.dataset.cid));refreshCidSum()}});
  $("#pv",e).onclick=()=>{refreshFav();refreshCid();refreshCop();render();$("#out").scrollIntoView()};
  $("#sv",e).onclick=async()=>{const u=await salvar();if(u){await copiar(u);aviso("Salva. Link copiado: "+u)}};
  $("#rs",e).onclick=async()=>{const u=await salvar();if(u)abrirResumo(u)};
