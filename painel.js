@@ -19,7 +19,7 @@ function editor(){
  ${[["op","Operadora"],["nome","Nome do plano"],["prod","Produto"],["acom","Acomodação"],["abr","Abrangência"],["copart","Coparticipação"],["hosp","Nº de hospitais"],["labs","Nº de laboratórios"],["remb","Reembolso"],["total","Total mensal (se não usar faixas)"]].map(([k,l])=>`<div><label>${l}<input data-p="${i}.${k}" value="${esc(p[k])}"></label></div>`).join("")}<div><label>Tabela de coparticipação${perfSel(i,p.perfil)}</label></div></div><small style="color:#666">Para escolher a tabela, confira no painel o teto de consulta e de pronto-socorro do plano.</small></fieldset>`).join("");
  const fx=`<fieldset><legend>Valores por faixa etária</legend><div class=tw><table><thead><tr><th>Faixa<th>Vidas${D.planos.map((p,i)=>`<th>Valor ${esc(p.nome||"plano "+(i+1))}`).join("")}</tr></thead><tbody>
  ${D.faixas.map((f,j)=>`<tr><td>${f.f}<td><input type=number min=0 class=q data-f="${j}.n" value="${f.n}">${D.planos.map((p,i)=>`<td><input type=number step=.01 min=0 data-f="${j}.v${i}" value="${f.v[i]??0}">`).join("")}</tr>`).join("")}</tbody></table></div></fieldset>`;
- e.innerHTML=`<div class=bar><b>Gerador de propostas · v16</b><button id=add>+ plano</button><button id=rm>− plano</button><button id=sv>Salvar e copiar link</button><button id=rs>Resumo para o cliente</button><button id=ls>Minhas propostas</button><button id=nw>Nova cotação</button><button id=lo>Sair</button><button id=pv>Atualizar prévia</button><span id=msg></span></div>
+ e.innerHTML=`<div class=bar><b>Gerador de propostas · v20</b><button id=add>+ plano</button><button id=rm>− plano</button><button id=sv>Salvar e copiar link</button><button id=rs>Resumo para o cliente</button><button id=ls>Minhas propostas</button><button id=nw>Nova cotação</button><button id=lo>Sair</button><button id=pv>Atualizar prévia</button><span id=msg></span></div>
  <div class=w style="padding-top:20px"><fieldset><legend>Importar cotação completa (recomendado)</legend><p style="margin:0 0 8px;font-size:13px;color:#666">Cole o texto do comparativo enviado pelo painel (cliente, planos, valores por faixa e rede credenciada). Substitui planos, valores e rede.</p><textarea id=cp style="min-height:110px" placeholder="Cole aqui o comparativo completo"></textarea><p><button id=cpbtn type=button>Importar cotação completa</button></p></fieldset><fieldset><legend>Importar por tela do plano (traz nº de hospitais e laboratórios)</legend><p style="margin:0 0 8px;font-size:13px;color:#666">Em cada plano da cotação, clique em "Ver detalhes", selecione a página (Ctrl+A), copie e cole em um campo abaixo. Traz operadora, valores por faixa, vidas, hospitais e laboratórios.</p><div class=g>${[0,1,2].map(i=>`<div><label>Plano ${i+1}<textarea id=pl${i} style="min-height:70px" placeholder="Cole a tela do plano ${i+1}"></textarea></label></div>`).join("")}</div><p><button id=plbtn type=button>Importar planos</button></p></fieldset><fieldset><legend>Importação rápida (só totais, tela da cotação)</legend><p style="margin:0 0 8px;font-size:13px;color:#666">Cole a tela com os cards dos planos. Substitui os planos atuais.</p><div class=g><div><label>Operadora<input id=impop value="Amil Saúde"></label></div></div><textarea id=imp placeholder="Cole aqui o texto copiado da cotação"></textarea><p><button id=impbtn type=button>Importar</button></p></fieldset><fieldset><legend>Imagem de capa (opcional)</legend><div class=g><div><label>Endereço da imagem (ex.: capa.jpg ou https://...)<input data-k="hero" placeholder="capa.jpg" value="${esc(D.hero)}"></label></div></div><p style="margin:4px 0 0;font-size:13px;color:#666">Use uma foto horizontal, com as pessoas à direita e espaço livre à esquerda para o texto. Se o arquivo estiver no mesmo repositório, basta o nome dele.</p></fieldset><fieldset><legend>Cliente e corretor</legend><div class=g>
  ${[["cliente","Nome do cliente"],["cidade","Cidade da rede"],["vidas","Total de vidas (se não usar faixas)"],["corretor","Seu nome"],["whats","Seu WhatsApp (com DDD, com ou sem 55)"],["zapCliente","WhatsApp do cliente (opcional, só para enviar o resumo)"],["validade","Validade do link em dias (vazio = sem prazo)"],["msg","Mensagem para o cliente (opcional, só no resumo)"]].map(([k,l])=>`<div><label>${l}<input data-k="${k}" value="${esc(D[k])}"></label></div>`).join("")}</div></fieldset>
  ${pl}${fx}
@@ -125,8 +125,8 @@ function solveN(r){const F=r.faixas,T=r.planos.map(p=>p.total);if(!F.length||!T.
  const tv=a=>a.reduce((x,y)=>x+y,0);sol.sort((a,b)=>tv(a)-tv(b));
  return{n:sol[0],amb:sol.length>1}}
 function parseCompleta(t){
- const SK=/^(Informativo Referencial|corrigir eventuais|eventuais erros|dará apenas|Rede Credenciada|Principais hospitais)/i;
- const L=String(t).replace(/\[([^\]]*)\]\([^)]*\)/g,"$1").split("\n").map(x=>x.trim()).filter(x=>x&&x.length<=70&&!SK.test(x));
+ const SK=/^(Informativo Referencial|corrigir eventuais|eventuais erros|dará apenas|Rede Credenciada|Principais hospitais)/i,HEAD=/^([A-ZÀ-Ú][^-]{2,30} - (Centro|Zona (Norte|Sul|Leste|Oeste))|ABCD|Grande (SP|São Paulo)|Baixada.*|.+ e Regi[aã]o|Litoral.*)$/i,FT=/assinatura do contrato|n[aã]o vinculando|reservamos o direito|eventuais erros/i;
+ const L=String(t).replace(/\[([^\]]*)\]\([^)]*\)/g,"$1").split("\n").map(x=>x.trim()).filter(x=>x&&x.length<=70&&!SK.test(x)&&!FT.test(x));
  const ig=L.findIndex(x=>/^Geral\s+/i.test(x)),im=L.findIndex(x=>/^Modalidade\s/i.test(x));
  if(ig<0||im<ig)return null;
  const r={cliente:L.find(x=>!/^\d+\s*x$/i.test(x))||"",qtds:L.slice(0,ig).filter(x=>/^\d+\s*x$/i.test(x)).map(x=>parseInt(x)),planos:[],faixas:[],hosp:[],lab:[]};
@@ -139,7 +139,7 @@ function parseCompleta(t){
   if(/^(Legenda:?|Mais informações)$/i.test(x))break;
   if(/^Modalidade\s/i.test(x)){const p=sp(x.replace(/^Modalidade\s+/i,""));r.planos.forEach((q,i)=>q.prod=p[i]);continue}
   if(/^Acomoda[cç][aã]o\s/i.test(x)){const p=sp(x.replace(/^Acomoda[cç][aã]o\s+/i,""));r.planos.forEach((q,i)=>q.acom=p[i]);continue}
-  if(/^Coparticipa[cç][aã]o\s/i.test(x)){const p=sp(x.replace(/^Coparticipa[cç][aã]o\s+/i,""));r.planos.forEach((q,i)=>q.copart=/^sem/i.test(p[i])?"Não":p[i]);continue}
+  if(/^Coparticipa[cç][aã]o\s/i.test(x)){const rs=x.replace(/^Coparticipa[cç][aã]o\s+/i,""),m2=rs.match(/Sem\s+Coparticipa[cç][aã]o|Parcial|Completa|Total/gi),p=m2&&m2.length==n?m2:sp(rs);r.planos.forEach((q,i)=>q.copart=/^sem/i.test(p[i])?"Não":p[i]);continue}
   if(m=x.match(/^(\d+)\s*a\s*(\d+)\s+(.+)$/)){const v=m[3].split(/\s+/);if(v.length==n&&v.every(z=>V.test(z))){r.faixas.push({f:`${+m[1]}-${+m[2]}`,v:v.map(num)});continue}}
   if(m=x.match(/^(\d+)\s*(?:anos\s*)?(?:ou mais|\+)\s+(.+)$/i)){const v=m[2].split(/\s+/);if(v.length==n&&v.every(z=>V.test(z))){r.faixas.push({f:`${+m[1]}+`,v:v.map(num)});continue}}
   if(!tdone&&r.faixas.length){const v=x.split(/\s+/);if(v.length==n&&v.every(z=>V.test(z))){r.planos.forEach((q,i)=>q.total=num(v[i]));tdone=true;continue}}
@@ -148,12 +148,14 @@ function parseCompleta(t){
   const w=x.split(/\s+/);
   if(w.length>=nc&&w.slice(-nc).every(z=>C.test(z))){const pre=w.slice(0,-nc).join(" "),c0=w.slice(-nc),c=col.map(j=>c0[j]);
    if(mode=="l"){if(pre)r.lab.push({name:pre,c})}
-   else{const need=pre?1:2;
+   else{buf=buf.filter(z=>HEAD.test(z)?(reg=z,false):true);const need=pre?1:2;
     if(buf.length>=need){if(buf.length>need)reg=buf[buf.length-need-1];
      r.hosp.push({name:pre?buf[buf.length-1]:buf[buf.length-2],b:pre||buf[buf.length-1],c,reg})}
-    else if(!pre&&buf.length==1)r.hosp.push({name:buf[0],b:"",c,reg})}
+    else if(!pre&&buf.length==1)r.hosp.push({name:buf[0],b:"",c,reg});else if(pre&&!buf.length)r.hosp.push({name:pre,b:"",c,reg})}
    buf=[]}
-  else buf.push(x)}
+  else if(/^-\s+\S/.test(x)&&buf.length)buf[buf.length-1]+=" "+x;else buf.push(x)}
+ const KB=[...new Set(r.hosp.map(h=>h.b).filter(Boolean))].sort((a,b)=>b.length-a.length);
+ r.hosp.forEach(h=>{if(h.b)return;const k=KB.find(z=>h.name.endsWith(" "+z));if(k){h.b=k;h.name=h.name.slice(0,-k.length-1).trim()}});
  return r}
 function save(){try{localStorage.setItem("prop_v2",JSON.stringify(D))}catch(e){}}
 
