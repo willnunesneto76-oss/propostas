@@ -9,7 +9,7 @@ D=demo;
 try{const s=localStorage.getItem("prop_v2");if(s)D=JSON.parse(s)}catch(e){}
 migra();
 function refreshCid(){const b=$("#cidl");if(!b)return;const A=parseHosp(),m=new Map();A.forEach(h=>{if(h.cy)m.set(h.cy,(m.get(h.cy)||0)+1)});
- b.innerHTML=m.size?[...m.entries()].map(([c,n])=>`<label><input type=checkbox data-cid="${esc(c)}"${!D.cidSel||D.cidSel.includes(c)?" checked":""}> ${esc(c)} (${n})</label>`).join(""):"<small>Importe a rede credenciada para escolher as cidades.</small>"}
+ b.innerHTML=m.size?[...m.entries()].sort((a,b)=>cidSort(a[0],b[0])).map(([c,n])=>`<label><input type=checkbox data-cid="${esc(c)}"${!D.cidSel||D.cidSel.includes(c)?" checked":""}> ${esc(c)} (${n})</label>`).join(""):"<small>Importe a rede credenciada para escolher as cidades.</small>"}
 function refreshFav(){const b=$("#favl");if(!b)return;const f=new Set(D.fav||[]),HL=HRsel();
  b.innerHTML=HL.length?HL.map(h=>`<label data-n="${esc(h.nm.toLowerCase())}"><input type=checkbox data-fav="${esc(h.nm)}"${f.has(h.nm)?" checked":""}> ${esc(h.nm)}</label>`).join(""):"<small>Importe a rede credenciada para escolher hospitais.</small>"}
 function editor(){
@@ -125,8 +125,8 @@ function solveN(r){const F=r.faixas,T=r.planos.map(p=>p.total);if(!F.length||!T.
  const tv=a=>a.reduce((x,y)=>x+y,0);sol.sort((a,b)=>tv(a)-tv(b));
  return{n:sol[0],amb:sol.length>1}}
 function parseCompleta(t){
- const SK=/^(Informativo Referencial|corrigir eventuais|Rede Credenciada|Principais hospitais)/i;
- const L=String(t).replace(/\[([^\]]*)\]\([^)]*\)/g,"$1").split("\n").map(x=>x.trim()).filter(x=>x&&!SK.test(x));
+ const SK=/^(Informativo Referencial|corrigir eventuais|eventuais erros|dará apenas|Rede Credenciada|Principais hospitais)/i;
+ const L=String(t).replace(/\[([^\]]*)\]\([^)]*\)/g,"$1").split("\n").map(x=>x.trim()).filter(x=>x&&x.length<=70&&!SK.test(x));
  const ig=L.findIndex(x=>/^Geral\s+/i.test(x)),im=L.findIndex(x=>/^Modalidade\s/i.test(x));
  if(ig<0||im<ig)return null;
  const r={cliente:L.find(x=>!/^\d+\s*x$/i.test(x))||"",qtds:L.slice(0,ig).filter(x=>/^\d+\s*x$/i.test(x)).map(x=>parseInt(x)),planos:[],faixas:[],hosp:[],lab:[]};
