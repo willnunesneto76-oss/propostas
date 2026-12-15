@@ -16,8 +16,9 @@ function autoPerfil(p){if(p.perfil||!/amil|supermed/i.test(p.op||""))return;cons
  if(/^bronze/i.test(n)&&!/\b(DF|PR)\b/i.test(n))p.perfil="A";else if(/^(prata|ouro)/i.test(n))p.perfil="B";else if(/^platinum/i.test(n))p.perfil="C"}
 function pn(p){const d=D.planos.filter(q=>q.nome===p.nome).length>1;return d&&p.copart?p.nome+" · copart. "+String(p.copart).toLowerCase():p.nome}
 function parseHosp(){return lines(D.hosp).map(r=>{const a=r[0].split(" :: "),nm=a.pop(),rg=a[0]||"",k=rg.indexOf(" - "),bairro=nm.split(" — ")[1]||"";
-  const grupo=k<0&&/^(ABCD|Grande\s|Baixada|Interior|Litoral|Regi[aã]o|Outras?)/i.test(rg);
+  const grupo=k<0&&/(^(ABCD|Grande\s|Baixada|Interior|Litoral|Vale\s|Outras?)|Regi[aã]o)/i.test(rg);
   return{nm,cy:k>0?rg.slice(0,k):grupo?(bairro||rg):rg,sb:k>0?rg.slice(k+3):"",c:r.slice(1)}})}
+const cidSort=(a,b)=>a=="São Paulo"?-1:b=="São Paulo"?1:a.localeCompare(b,"pt");
 function HRsel(){return parseHosp().filter(h=>!D.cidSel||D.cidSel.includes(h.cy))}
 function cidTxt(){const s=D.cidSel;if(!s)return D.cidade||"";if(s.length==1)return s[0];if(s.length>1&&s.length<=3)return s.slice(0,-1).join(", ")+" e "+s[s.length-1];return D.cidade||""}
 const FX=["0-18","19-23","24-28","29-33","34-38","39-43","44-48","49-53","54-58","59+"];
@@ -46,7 +47,7 @@ function render(){
  const rowsL=lines(D.lab).map(r=>`<tr><td>${esc(r[0])}${pls.map((_,i)=>`<td>${esc(r[i+1]||"não tem")}`).join("")}</tr>`).join("");
  const HR=HRsel(),fav=new Set(D.fav||[]);
  const rowsH=HR.map(h=>`<tr${fav.has(h.nm)?" class=fav":""} data-c="${esc(h.cy)}" data-s="${esc(h.sb)}" data-n="${esc(h.nm.toLowerCase())}"><td>${esc(h.nm.split(" — ")[0])}${(()=>{const bs=[h.nm.split(" — ")[1],h.sb].filter(Boolean).join(" · ");return bs?`<small style="display:block;color:var(--mut)">${esc(bs)}</small>`:""})()}${fav.has(h.nm)?'<span class=star>★ Escolhido</span>':""}${pls.map((_,i)=>`<td>${esc(h.c[i]||"não tem")}`).join("")}</tr>`).join("");
- const cities=[...new Set(HR.map(h=>h.cy).filter(Boolean))];
+ const cities=[...new Set(HR.map(h=>h.cy).filter(Boolean))].sort(cidSort);
  const filtHtml=`<div class=fl><input id=hq type=search placeholder="Buscar hospital pelo nome" aria-label="Buscar hospital pelo nome">${cities.length>1?`<div class=chips id=hc><button type=button class=on aria-pressed=true data-c="">Todas</button>${cities.map(c=>`<button type=button aria-pressed=false data-c="${esc(c)}">${esc(c)}</button>`).join("")}</div>`:""}<div class=chips id=hs></div><p class=note id=hn></p></div>`;
  const cards=pls.map((p,i)=>`<div class="card ${i==best&&pls.length>1?"best":""}">${i==best&&pls.length>1?'<span class=tag>MENOR PREÇO</span>':""}<small>${esc(p.op)}</small><div><b>${esc(pn(p))}</b></div><div class=big>${brl(T[i])}</div><small>por mês, ${nv?(nv==1?"1 vida":`todas as ${nv} vidas`):"total do grupo"}</small>
  ${[["Produto","prod"],["Acomodação","acom"],["Abrangência","abr"],["Coparticipação","copart"],["Hospitais","hosp"],["Laboratórios","labs"],["Reembolso","remb"]].filter(([l,k])=>p[k]).map(([l,k])=>`<div class=kv><span>${l}</span><span>${esc(p[k])}</span></div>`).join("")}</div>`).join("");
