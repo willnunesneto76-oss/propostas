@@ -8,7 +8,9 @@ extras:"Serviço de concierge, sem custo: Um canal direto para resolver o que a 
 D=demo;
 try{const s=localStorage.getItem("prop_v2");if(s)D=JSON.parse(s)}catch(e){}
 migra();
-function refreshFav(){const b=$("#favl");if(!b)return;const f=new Set(D.fav||[]),HL=parseHosp();
+function refreshCid(){const b=$("#cidl");if(!b)return;const A=parseHosp(),m=new Map();A.forEach(h=>{if(h.cy)m.set(h.cy,(m.get(h.cy)||0)+1)});
+ b.innerHTML=m.size?[...m.entries()].map(([c,n])=>`<label><input type=checkbox data-cid="${esc(c)}"${!D.cidSel||D.cidSel.includes(c)?" checked":""}> ${esc(c)} (${n})</label>`).join(""):"<small>Importe a rede credenciada para escolher as cidades.</small>"}
+function refreshFav(){const b=$("#favl");if(!b)return;const f=new Set(D.fav||[]),HL=HRsel();
  b.innerHTML=HL.length?HL.map(h=>`<label data-n="${esc(h.nm.toLowerCase())}"><input type=checkbox data-fav="${esc(h.nm)}"${f.has(h.nm)?" checked":""}> ${esc(h.nm)}</label>`).join(""):"<small>Importe a rede credenciada para escolher hospitais.</small>"}
 function editor(){
  D.planos.forEach(autoPerfil);
@@ -23,6 +25,7 @@ function editor(){
  ${pl}${fx}
  <fieldset><legend>Outros benefícios (um por linha: Benefício; plano 1; plano 2; plano 3)</legend><textarea data-k="bene">${esc(D.bene)}</textarea></fieldset>
  <fieldset><legend>Rede credenciada (Região :: Hospital — bairro; plano 1; plano 2; plano 3. A região é opcional)</legend><textarea data-k="hosp">${esc(D.hosp)}</textarea></fieldset>
+ <fieldset><legend>Cidades que aparecem na proposta</legend><p style="margin:0 0 6px;font-size:13px;color:#666">Marque só as cidades que interessam ao cliente. As demais saem da lista de hospitais e dos filtros.</p><div id=cidl class=favl></div><p style="margin:8px 0 0"><button id=cidall type=button>Marcar todas</button> <button id=cidnone type=button>Limpar</button></p></fieldset>
  <fieldset><legend>Hospitais de interesse do cliente</legend><input id=favq placeholder="Buscar hospital na rede importada"><div id=favl class=favl></div></fieldset>
  <fieldset><legend>Laboratórios (Nome; plano 1; plano 2; plano 3)</legend><textarea data-k="lab">${esc(D.lab)}</textarea></fieldset>
  <fieldset><legend>Legenda das siglas da rede (SIGLA: descrição, uma por linha)</legend><textarea data-k="legenda" style="min-height:150px">${esc(D.legenda||LEG)}</textarea></fieldset>
@@ -33,9 +36,12 @@ function editor(){
   else if(t.dataset.p){const[i,k]=t.dataset.p.split(".");D.planos[i][k]=t.value}
   else if(t.dataset.f){const[j,k]=t.dataset.f.split(".");if(k=="n")D.faixas[j].n=+t.value;else D.faixas[j].v[+k.slice(1)]=+t.value}
   else if(t.dataset.fav!==undefined){const n=t.dataset.fav;D.fav=(D.fav||[]).filter(x=>x!==n);if(t.checked)D.fav.push(n)}
+  else if(t.dataset.cid!==undefined){const all=[...document.querySelectorAll("#cidl input")],on=all.filter(x=>x.checked).map(x=>x.dataset.cid);D.cidSel=on.length==all.length?null:on;save();refreshFav();render();return}
   else if(t.id=="favq"){const q=t.value.toLowerCase();document.querySelectorAll("#favl label").forEach(l=>l.hidden=!!q&&!l.dataset.n.includes(q));return}
   save()};
- refreshFav();
+ refreshCid();refreshFav();
+ $("#cidall",e).onclick=()=>{D.cidSel=null;save();refreshCid();refreshFav();render()};
+ $("#cidnone",e).onclick=()=>{D.cidSel=[];save();refreshCid();refreshFav();render()};
  $("#add",e).onclick=()=>{if(D.planos.length<3){D.planos.push({op:"",nome:"",acom:"",abr:"",copart:"",remb:""});D.faixas.forEach(f=>f.v.push(0));save();editor();render()}};
  $("#rm",e).onclick=()=>{if(D.planos.length>1){D.planos.pop();D.faixas.forEach(f=>f.v.pop());save();editor();render()}};
  $("#cpbtn",e).onclick=()=>{const r=parseCompleta($("#cp",e).value);
@@ -49,7 +55,7 @@ function editor(){
   if(r.cliente)D.cliente=r.cliente;
   const cs=[...new Set(r.hosp.map(h=>(h.reg||"").split(" - ")[0]).filter(Boolean))];if(cs.length)D.cidade=cs.length==1?cs[0]:cs[0]+" e região";
   const fm=c=>c.slice(0,N).map(z=>z=="-"?"não tem":z).join("; ");
-  D.hosp=r.hosp.map(h=>(h.reg?h.reg+" :: ":"")+h.name+(h.b?" — "+h.b:"")+"; "+fm(h.c)).join("\n");
+  D.cidSel=null;D.hosp=r.hosp.map(h=>(h.reg?h.reg+" :: ":"")+h.name+(h.b?" — "+h.b:"")+"; "+fm(h.c)).join("\n");
   D.lab=r.lab.map(h=>h.name+"; "+fm(h.c)).join("\n");
   save();editor();render();
   $("#msg").textContent=N+" plano(s), "+r.hosp.length+" hospitais e "+r.lab.length+" laboratórios importados."+(!so?" Não consegui deduzir o nº de vidas por faixa: preencha na tabela.":so.amb?" Há mais de uma combinação possível de vidas: confira a tabela por faixa.":" Vidas por faixa "+(so.fromDoc?"lidas do documento":"deduzidas dos totais")+" ("+D.vidas+" no total): confira.")};
@@ -70,7 +76,7 @@ function editor(){
   const n=pp.slice(0,3);D.planos=n;D.faixas.forEach(f=>{f.v=n.map(()=>0);f.n=0});
   const v=txt.match(/(\d+)\s*vidas/i);if(v)D.vidas=+v[1];
   save();editor();render();$("#msg").textContent=n.length+" plano(s) importado(s)."+(pp.length>3?" Só os 3 primeiros foram usados.":"")};
- $("#pv",e).onclick=()=>{refreshFav();render();$("#out").scrollIntoView()};
+ $("#pv",e).onclick=()=>{refreshCid();refreshFav();render();$("#out").scrollIntoView()};
  $("#sv",e).onclick=async()=>{const u=await salvar();if(u){await copiar(u);aviso("Salva. Link copiado: "+u)}};
  $("#rs",e).onclick=async()=>{const u=await salvar();if(u)abrirResumo(u)};
  $("#ls",e).onclick=listar;
