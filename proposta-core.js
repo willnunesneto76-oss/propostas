@@ -15,14 +15,10 @@ const perfSel=(i,v)=>`<select data-p="${i}.perfil"><option value="">Não definid
 function autoPerfil(p){if(p.perfil||!/amil|supermed/i.test(p.op||""))return;const n=String(p.nome||"").trim();
  if(/^bronze/i.test(n)&&!/\b(DF|PR)\b/i.test(n))p.perfil="A";else if(/^(prata|ouro)/i.test(n))p.perfil="B";else if(/^platinum/i.test(n))p.perfil="C"}
 function pn(p){const d=D.planos.filter(q=>q.nome===p.nome).length>1;return d&&p.copart?p.nome+" · copart. "+String(p.copart).toLowerCase():p.nome}
-const STATES=new Set("acre,alagoas,amapa,amazonas,bahia,ceara,distrito federal,espirito santo,goias,maranhao,mato grosso,mato grosso do sul,minas gerais,para,paraiba,parana,pernambuco,piaui,rio de janeiro,rio grande do norte,rio grande do sul,rondonia,roraima,santa catarina,sao paulo,sergipe,tocantins,nenhum".split(","));
-const nz=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
-function isHead(z){const m=String(z).match(/^(.+) - (.+)$/);return STATES.has(nz(z))||!!(m&&STATES.has(nz(m[2])))}
 function parseHosp(){return lines(D.hosp).map(r=>{const a=r[0].split(" :: "),nm=a.pop(),rg=a[0]||"",k=rg.indexOf(" - "),bairro=nm.split(" — ")[1]||"";
-  let cy,sb="";
-  if(k>0){cy=rg.slice(0,k);sb=rg.slice(k+3);if(STATES.has(nz(sb)))sb=""}
-  else cy=bairro||(rg?"Outras cidades":"");
-  return{nm,cy,sb,c:r.slice(1)}})}
+  const grupo=k<0&&/(^(ABCD|Grande\s|Baixada|Interior|Litoral|Vale\s|Outras?)|Regi[aã]o)/i.test(rg);
+  return{nm,cy:k>0?rg.slice(0,k):grupo?(bairro||rg):rg,sb:k>0?rg.slice(k+3):"",c:r.slice(1)}})}
+const cidSort=(a,b)=>a=="São Paulo"?-1:b=="São Paulo"?1:a.localeCompare(b,"pt");
 function HRsel(){return parseHosp().filter(h=>!D.cidSel||D.cidSel.includes(h.cy))}
 function cidTxt(){const s=D.cidSel;if(!s)return D.cidade||"";if(s.length==1)return s[0];if(s.length>1&&s.length<=3)return s.slice(0,-1).join(", ")+" e "+s[s.length-1];return D.cidade||""}
 const FX=["0-18","19-23","24-28","29-33","34-38","39-43","44-48","49-53","54-58","59+"];
@@ -96,3 +92,4 @@ function render(){
   $("#out").querySelectorAll("[data-q]").forEach(i=>i.oninput=calc);calc();
  }
 }
+
