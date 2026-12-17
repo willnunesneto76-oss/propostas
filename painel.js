@@ -5,9 +5,13 @@ bene:"Seguro viagem internacional; Não; Não; Não\nDesconto em farmácias; Sim
 hosp:"Hospital Santa Catarina; HOSP; HOSP; HOSP\nHospital Samaritano - Higienópolis; HOSP; HOSP; não tem\nHospital Leforte - Unidade Morumbi; HOSP; não tem; não tem",
 ev:"Consultas médicas; 30; 12\nExames simples; 24.97; 6\nExames de sangue e urina; 3.42; 26\nExames grandes (ressonância, tomografia); 110; 1\nSessões (fisio, fono, nutrição); 28.79; 3",
 extras:"Serviço de concierge, sem custo: Um canal direto para resolver o que a operadora costuma empurrar para o call center, com apoio na solicitação de reembolso, na aprovação de guias e na liberação de consultas.\nGestão ativa da carteira: Análise anual de preço para manter sempre o melhor plano.\nApoio na declaração de imposto de renda: Auxílio com informes e comprovantes do plano."};
-D=demo;
-try{const s=localStorage.getItem("prop_v2");if(s)D=JSON.parse(s)}catch(e){}
-migra();
+const STAND=["corretor","whats","extras","bene","legenda","hero","validade"];
+const CFG0=(()=>{const c={};STAND.forEach(k=>c[k]=demo[k]||"");c.validade="7";return c})();
+function blankD(c){return{...c,cliente:"",cidade:"",vidas:"",hosp:"",lab:"",fav:[],msg:"",zapCliente:"",cidSel:null,planos:[{op:"",nome:"",prod:"",acom:"",abr:"",copart:"",hosp:"",labs:"",remb:"",total:0,perfil:""}],faixas:FX.map(f=>({f,n:0,v:[0]}))}}
+const stand=()=>{const c={};STAND.forEach(k=>c[k]=D[k]);return c};
+let CFG=CFG0;try{const s=localStorage.getItem("prop_cfg");if(s)CFG={...CFG0,...JSON.parse(s)}}catch(e){}
+D=blankD(CFG);migra();
+let LASTDIAG="";
 function refreshCid(){const b=$("#cidl");if(!b)return;const A=parseHosp(),m=new Map();A.forEach(h=>{if(h.cy)m.set(h.cy,(m.get(h.cy)||0)+1)});
  b.innerHTML=m.size?[...m.entries()].sort((a,b)=>cidSort(a[0],b[0])).map(([c,n])=>`<label><input type=checkbox data-cid="${esc(c)}"${!D.cidSel||D.cidSel.includes(c)?" checked":""}> ${esc(c)} (${n})</label>`).join(""):"<small>Importe a rede credenciada para escolher as cidades.</small>"}
 function refreshFav(){const b=$("#favl");if(!b)return;const f=new Set(D.fav||[]),HL=HRsel();
@@ -19,8 +23,8 @@ function editor(){
  ${[["op","Operadora"],["nome","Nome do plano"],["prod","Produto"],["acom","Acomodação"],["abr","Abrangência"],["copart","Coparticipação"],["hosp","Nº de hospitais"],["labs","Nº de laboratórios"],["remb","Reembolso"],["total","Total mensal (se não usar faixas)"]].map(([k,l])=>`<div><label>${l}<input data-p="${i}.${k}" value="${esc(p[k])}"></label></div>`).join("")}<div><label>Tabela de coparticipação${perfSel(i,p.perfil)}</label></div></div><small style="color:#666">Para escolher a tabela, confira no painel o teto de consulta e de pronto-socorro do plano.</small></fieldset>`).join("");
  const fx=`<fieldset><legend>Valores por faixa etária</legend><div class=tw><table><thead><tr><th>Faixa<th>Vidas${D.planos.map((p,i)=>`<th>Valor ${esc(p.nome||"plano "+(i+1))}`).join("")}</tr></thead><tbody>
  ${D.faixas.map((f,j)=>`<tr><td>${f.f}<td><input type=number min=0 class=q data-f="${j}.n" value="${f.n}">${D.planos.map((p,i)=>`<td><input type=number step=.01 min=0 data-f="${j}.v${i}" value="${f.v[i]??0}">`).join("")}</tr>`).join("")}</tbody></table></div></fieldset>`;
- e.innerHTML=`<div class=bar><b>Gerador de propostas · v22</b><button id=add>+ plano</button><button id=rm>− plano</button><button id=sv>Salvar e copiar link</button><button id=rs>Resumo para o cliente</button><button id=ls>Minhas propostas</button><button id=nw>Nova cotação</button><button id=lo>Sair</button><button id=pv>Atualizar prévia</button><span id=msg></span></div>
- <div class=w style="padding-top:20px"><fieldset><legend>Importar cotação completa (recomendado)</legend><p style="margin:0 0 8px;font-size:13px;color:#666">Cole o texto do comparativo enviado pelo painel (cliente, planos, valores por faixa e rede credenciada). Substitui planos, valores e rede.</p><textarea id=cp style="min-height:110px" placeholder="Cole aqui o comparativo completo"></textarea><p><button id=cpbtn type=button>Importar cotação completa</button></p></fieldset><fieldset><legend>Importar por tela do plano (traz nº de hospitais e laboratórios)</legend><p style="margin:0 0 8px;font-size:13px;color:#666">Em cada plano da cotação, clique em "Ver detalhes", selecione a página (Ctrl+A), copie e cole em um campo abaixo. Traz operadora, valores por faixa, vidas, hospitais e laboratórios.</p><div class=g>${[0,1,2].map(i=>`<div><label>Plano ${i+1}<textarea id=pl${i} style="min-height:70px" placeholder="Cole a tela do plano ${i+1}"></textarea></label></div>`).join("")}</div><p><button id=plbtn type=button>Importar planos</button></p></fieldset><fieldset><legend>Importação rápida (só totais, tela da cotação)</legend><p style="margin:0 0 8px;font-size:13px;color:#666">Cole a tela com os cards dos planos. Substitui os planos atuais.</p><div class=g><div><label>Operadora<input id=impop value="Amil Saúde"></label></div></div><textarea id=imp placeholder="Cole aqui o texto copiado da cotação"></textarea><p><button id=impbtn type=button>Importar</button></p></fieldset><fieldset><legend>Imagem de capa (opcional)</legend><div class=g><div><label>Endereço da imagem (ex.: capa.jpg ou https://...)<input data-k="hero" placeholder="capa.jpg" value="${esc(D.hero)}"></label></div></div><p style="margin:4px 0 0;font-size:13px;color:#666">Use uma foto horizontal, com as pessoas à direita e espaço livre à esquerda para o texto. Se o arquivo estiver no mesmo repositório, basta o nome dele.</p></fieldset><fieldset><legend>Cliente e corretor</legend><div class=g>
+ e.innerHTML=`<div class=bar><b>Gerador de propostas · v24</b><button id=add>+ plano</button><button id=rm>− plano</button><button id=sv>Salvar e copiar link</button><button id=rs>Resumo para o cliente</button><button id=ls>Minhas propostas</button><button id=nw>Nova cotação</button><button id=lo>Sair</button><button id=pv>Atualizar prévia</button><span id=msg></span></div>
+ <div class=w style="padding-top:20px"><fieldset><legend>Importar cotação completa (recomendado)</legend><p style="margin:0 0 8px;font-size:13px;color:#666">Cole o texto do comparativo enviado pelo painel (cliente, planos, valores por faixa e rede credenciada). Substitui planos, valores e rede.</p><textarea id=cp style="min-height:110px" placeholder="Cole aqui o comparativo completo"></textarea><p><button id=cpbtn type=button>Importar cotação completa</button></p><div id=diag style="font-size:13px;margin-top:8px"></div></fieldset><fieldset><legend>Importar por tela do plano (traz nº de hospitais e laboratórios)</legend><p style="margin:0 0 8px;font-size:13px;color:#666">Em cada plano da cotação, clique em "Ver detalhes", selecione a página (Ctrl+A), copie e cole em um campo abaixo. Traz operadora, valores por faixa, vidas, hospitais e laboratórios.</p><div class=g>${[0,1,2].map(i=>`<div><label>Plano ${i+1}<textarea id=pl${i} style="min-height:70px" placeholder="Cole a tela do plano ${i+1}"></textarea></label></div>`).join("")}</div><p><button id=plbtn type=button>Importar planos</button></p></fieldset><fieldset><legend>Importação rápida (só totais, tela da cotação)</legend><p style="margin:0 0 8px;font-size:13px;color:#666">Cole a tela com os cards dos planos. Substitui os planos atuais.</p><div class=g><div><label>Operadora<input id=impop value="Amil Saúde"></label></div></div><textarea id=imp placeholder="Cole aqui o texto copiado da cotação"></textarea><p><button id=impbtn type=button>Importar</button></p></fieldset><fieldset><legend>Imagem de capa (opcional)</legend><div class=g><div><label>Endereço da imagem (ex.: capa.jpg ou https://...)<input data-k="hero" placeholder="capa.jpg" value="${esc(D.hero)}"></label></div></div><p style="margin:4px 0 0;font-size:13px;color:#666">Use uma foto horizontal, com as pessoas à direita e espaço livre à esquerda para o texto. Se o arquivo estiver no mesmo repositório, basta o nome dele.</p></fieldset><fieldset><legend>Cliente e corretor</legend><div class=g>
  ${[["cliente","Nome do cliente"],["cidade","Cidade da rede"],["vidas","Total de vidas (se não usar faixas)"],["corretor","Seu nome"],["whats","Seu WhatsApp (com DDD, com ou sem 55)"],["zapCliente","WhatsApp do cliente (opcional, só para enviar o resumo)"],["validade","Validade do link em dias (vazio = sem prazo)"],["msg","Mensagem para o cliente (opcional, só no resumo)"]].map(([k,l])=>`<div><label>${l}<input data-k="${k}" value="${esc(D[k])}"></label></div>`).join("")}</div></fieldset>
  ${pl}${fx}
  <fieldset><legend>Outros benefícios (um por linha: Benefício; plano 1; plano 2; plano 3)</legend><textarea data-k="bene">${esc(D.bene)}</textarea></fieldset>
@@ -39,14 +43,14 @@ function editor(){
   else if(t.dataset.cid!==undefined){const all=[...document.querySelectorAll("#cidl input")],on=all.filter(x=>x.checked).map(x=>x.dataset.cid);D.cidSel=on.length==all.length?null:on;save();refreshFav();render();return}
   else if(t.id=="favq"){const q=t.value.toLowerCase();document.querySelectorAll("#favl label").forEach(l=>l.hidden=!!q&&!l.dataset.n.includes(q));return}
   save()};
- refreshCid();refreshFav();
+ refreshCid();refreshFav();{const g=$("#diag",e);if(g)g.innerHTML=LASTDIAG}
  $("#cidall",e).onclick=()=>{D.cidSel=null;save();refreshCid();refreshFav();render()};
  $("#cidnone",e).onclick=()=>{D.cidSel=[];save();refreshCid();refreshFav();render()};
  $("#add",e).onclick=()=>{if(D.planos.length<3){D.planos.push({op:"",nome:"",acom:"",abr:"",copart:"",remb:""});D.faixas.forEach(f=>f.v.push(0));save();editor();render()}};
  $("#rm",e).onclick=()=>{if(D.planos.length>1){D.planos.pop();D.faixas.forEach(f=>f.v.pop());save();editor();render()}};
  $("#cpbtn",e).onclick=()=>{const r=parseCompleta($("#cp",e).value);
   if(!r||!r.planos.length){$("#msg").textContent="Não reconheci o comparativo colado.";return}
-  const N=Math.min(3,r.planos.length);r.planos=r.planos.slice(0,N);r.faixas.forEach(x=>x.v=x.v.slice(0,N));
+  const tot0=r.planos.length,N=Math.min(3,r.planos.length);r.planos=r.planos.slice(0,N);r.faixas.forEach(x=>x.v=x.v.slice(0,N));
   const so=r.qtds.length&&r.qtds.length==r.faixas.length?{n:r.qtds,amb:false,fromDoc:true}:solveN(r),old=D.planos;
   D.planos=r.planos.map(q=>{const o=old.find(x=>x.nome===q.nome)||{};return{op:q.op,nome:q.nome,prod:q.prod,acom:q.acom,abr:o.abr||"",perfil:o.perfil||"",copart:q.copart,hosp:o.hosp||"",labs:o.labs||"",remb:o.remb||"",total:q.total}});
   D.faixas.forEach(f=>{f.n=0;f.v=D.planos.map(()=>0)});
@@ -57,6 +61,12 @@ function editor(){
   const fm=c=>c.slice(0,N).map(z=>z=="-"?"não tem":z).join("; ");
   D.cidSel=null;D.hosp=r.hosp.map(h=>(h.reg?h.reg+" :: ":"")+h.name+(h.b?" — "+h.b:"")+"; "+fm(h.c)).join("\n");
   D.lab=r.lab.map(h=>h.name+"; "+fm(h.c)).join("\n");
+  const cc=new Map();parseHosp().forEach(h=>cc.set(h.cy,(cc.get(h.cy)||0)+1));
+  const regs=[...new Set(r.hosp.map(h=>h.reg).filter(Boolean))],sus=s=>s.length>38||/[,.;:]/.test(s)||/^[a-zà-ú]/.test(s),bad=[...new Set([...cc.keys(),...regs].filter(sus))];
+  LASTDIAG=`<b>Conferência da importação:</b> ${N} plano(s)${tot0>N?` (o comparativo tem ${tot0}; só os 3 primeiros foram usados)`:""} · ${r.hosp.length} hospitais · ${cc.size} cidades · ${r.lab.length} laboratórios · vidas: ${D.vidas||"não identificadas"}.<br>Títulos de região lidos: ${regs.length?regs.map(esc).join(" | "):"nenhum"}.`
+   +(!r.hosp.length?`<br><span style="color:#b00"><b>Atenção:</b> nenhum hospital foi reconhecido.</span>`:"")
+   +(cc.has("Outras cidades")?`<br><span style="color:#b00"><b>Atenção:</b> ${cc.get("Outras cidades")} hospital(is) sem cidade identificada (aparecem como "Outras cidades").</span>`:"")
+   +(bad.length?`<br><span style="color:#b00"><b>Atenção:</b> estes itens parecem frases e não cidades: ${bad.map(esc).join(" | ")}</span>`:"");
   save();editor();render();
   $("#msg").textContent=N+" plano(s), "+r.hosp.length+" hospitais e "+r.lab.length+" laboratórios importados."+(!so?" Não consegui deduzir o nº de vidas por faixa: preencha na tabela.":so.amb?" Há mais de uma combinação possível de vidas: confira a tabela por faixa.":" Vidas por faixa "+(so.fromDoc?"lidas do documento":"deduzidas dos totais")+" ("+D.vidas+" no total): confira.")};
  $("#plbtn",e).onclick=()=>{const T=[0,1,2].map(i=>($("#pl"+i,e).value||"").trim()),idx=T.map((x,i)=>x?i:-1).filter(i=>i>=0);
@@ -82,7 +92,7 @@ function editor(){
  $("#ls",e).onclick=listar;
  $("#lo",e).onclick=()=>FB.logout();
  $("#nw",e).onclick=()=>{if(!confirm("Começar uma nova cotação? Os dados atuais do editor serão limpos. As propostas já salvas continuam no ar."))return;
-  D={...D,cliente:"",vidas:"",hosp:"",lab:"",fav:[],msg:"",zapCliente:"",validade:"",planos:[{op:"",nome:"",prod:"",acom:"",abr:"",copart:"",hosp:"",labs:"",remb:"",total:0,perfil:""}],faixas:FX.map(f=>({f,n:0,v:[0]}))};
+  D=blankD(stand());LASTDIAG="";
   CUR={id:null,novo:true};save();editor();render()};
 }
 function parseCot(t,op){
@@ -157,7 +167,7 @@ function parseCompleta(t){
  const KB=[...new Set(r.hosp.map(h=>h.b).filter(Boolean))].sort((a,b)=>b.length-a.length);
  r.hosp.forEach(h=>{if(h.b)return;const k=KB.find(z=>h.name.endsWith(" "+z));if(k){h.b=k;h.name=h.name.slice(0,-k.length-1).trim()}});
  return r}
-function save(){try{localStorage.setItem("prop_v2",JSON.stringify(D))}catch(e){}}
+function save(){try{localStorage.setItem("prop_cfg",JSON.stringify(stand()))}catch(e){}}
 
 /* ===== Firebase / painel ===== */
 let CUR={id:null,novo:true};
@@ -193,7 +203,7 @@ async function listar(){const d=$("#dlg"),c=$("#dlgc");c.innerHTML="Carregando�
    if(a=="link"){await copiar(linkCliente(id));aviso("Link copiado.");return}
    if(a=="del"){if(confirm("Apagar esta proposta? O link enviado ao cliente deixará de funcionar.")){await FB.remove(id);if(CUR.id==id)CUR={id:null,novo:true};listar()}return}
    const r=await FB.load(id);D=r.D;D.validade=r.dias||"";CUR=a=="dup"?{id:null,novo:true}:{id,novo:false};
-   save();d.close();editor();render();aviso(a=="dup"?"Cópia aberta: salve para gerar um novo link.":"Proposta aberta.")};
+   LASTDIAG="";save();d.close();editor();render();aviso(a=="dup"?"Cópia aberta: salve para gerar um novo link.":"Proposta aberta.")};
  }catch(e){c.textContent="Erro ao listar: "+(e.code||e.message)}}
 window.entrar=async()=>{const m=$("#lmsg");m.textContent="";
  try{await FB.login($("#lemail").value.trim(),$("#lsenha").value)}catch(e){m.textContent="E-mail ou senha incorretos."}};
