@@ -208,11 +208,12 @@ async function salvar(){
  try{await FB.save(CUR.id,D,+D.validade||0,CUR.novo);CUR.novo=false;save();return linkCliente(CUR.id)}
  catch(e){aviso("Não consegui salvar: "+(e.code||e.message));return null}}
 function resumoTxt(link){
+ const dinheiro=n=>"R$ "+(+n||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
  const t=[];t.push("Cotação realizada para:",D.cliente||"","");
  if(D.msg)t.push("Mensagem:",D.msg,"");
  D.planos.forEach((p,i)=>{const c=String(p.copart||"").trim(),r=String(p.remb||"").trim();
   const partes=[p.nome,p.acom,p.abr,!c?"":/^(n|sem)/i.test(c)?"Sem copart.":"Copart. "+c,!r||/^(n|x)/i.test(r)?"":/^s/i.test(r)?"Reembolso":"Reembolso "+r].filter(Boolean);
-  t.push(`Opção ${i+1} - ${p.op}`,partes.join(" | "),"Total: R$ "+tot(i).toFixed(2),"")});
+  t.push(`*Opção ${i+1} - ${p.op}*`,partes.join(" | "),"Total: *"+dinheiro(tot(i))+"*","")});
  t.push("Link da Cotação:",link,"","Clique no link acima para visualizar a cotação completa com todos os detalhes dos planos, incluindo descrição dos valores, hospitais, laboratórios e mais informações");
  return t.join("\n")}
 function abrirResumo(u){const d=$("#dlg"),c=$("#dlgc"),txt=resumoTxt(u);
