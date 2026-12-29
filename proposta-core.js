@@ -11,7 +11,10 @@ PSA: Pronto-socorro adulto
 PSP: Pronto-socorro infantil e/ou pediátrico`;
 const CE=[["cons","Consultas eletivas",12],["ps","Consulta em pronto-socorro",1],["eb","Exames básicos (sangue, raio-x, eletro)",10],["ee","Exames especiais (ressonância, tomografia)",1],["pb","Procedimentos básicos",1],["pe","Procedimentos especiais",0],["ter","Terapias (fisioterapia, fono, nutrição, psicoterapia, T. ocupacional): sessões",12],["int","Internação (valor fixo por internação)",0]];
 const PF={A:{cons:30,ps:80,eb:20,ee:100,pb:35,pe:140,ter:60,int:180},B:{cons:30,ps:90,eb:25,ee:110,pb:60,pe:150,ter:60,int:220},C:{cons:55,ps:130,eb:35,ee:130,pb:60,pe:170,ter:70,int:400},D:{cons:90,ps:200,eb:45,ee:150,pb:80,pe:200,ter:90,int:550},E:{cons:100,ps:220,eb:50,ee:160,pb:100,pe:220,ter:100,int:600}};
-const perfSel=(i,v)=>`<select data-p="${i}.perfil"><option value="">Não definida</option>${Object.entries(PF).map(([k,f])=>`<option value="${k}"${v==k?" selected":""}>${k}: consulta R$ ${f.cons} · PS R$ ${f.ps} · terapia R$ ${f.ter} · internação R$ ${f.int}</option>`).join("")}</select>`;
+const perfSel=(i,v)=>{const opt=(val,lab)=>`<option value="${esc(val)}"${v==val?" selected":""}>${esc(lab)}</option>`;
+ const NM={cons:"consulta",ps:"PS",ter:"terapia",int:"internação"};
+ const g=(D.copT||[]).map((T,ti)=>`<optgroup label="Tabela colada: ${esc(T.tag||"coparticipação")}">${T.cols.map((col,ci)=>opt("T"+ti+":"+ci,col+": "+Object.keys(NM).filter(k=>T.rows[k]).map(k=>NM[k]+" R$ "+T.rows[k].v[ci]).join(" · "))).join("")}</optgroup>`).join("");
+ return `<select data-p="${i}.perfil"><option value="">Não definida</option>${g}<optgroup label="Tabelas padrão Amil">${Object.entries(PF).map(([k,f])=>opt(k,k+": consulta R$ "+f.cons+" · PS R$ "+f.ps+" · terapia R$ "+f.ter+" · internação R$ "+f.int)).join("")}</optgroup></select>`};
 function autoPerfil(p){if(p.perfil||!/amil|supermed/i.test(p.op||""))return;const n=String(p.nome||"").trim();
  if(/^bronze/i.test(n)&&!/\b(DF|PR)\b/i.test(n))p.perfil="A";else if(/^(prata|ouro)/i.test(n))p.perfil="B";else if(/^platinum/i.test(n))p.perfil="C"}
 function pn(p){const d=D.planos.filter(q=>q.nome===p.nome).length>1;return d&&p.copart?p.nome+" · copart. "+String(p.copart).toLowerCase():p.nome}
@@ -32,7 +35,13 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 const $=(s,r=document)=>r.querySelector(s);
 function waNum(n){n=String(n).replace(/\D/g,"");return n.length>=12&&n.startsWith("55")?n:"55"+n}
 function migra(){const o="Um canal direto para resolver o que a operadora costuma empurrar para o call center.",n="Um canal direto para resolver o que a operadora costuma empurrar para o call center, com apoio na solicitação de reembolso, na aprovação de guias e na liberação de consultas.";
- if(typeof D.extras=="string"&&D.extras.includes(o)&&!D.extras.includes("liberação de consultas"))D.extras=D.extras.replace(o,n)}
+ if(typeof D.extras=="string"&&D.extras.includes(o)&&!D.extras.includes("liberação de consultas"))D.extras=D.extras.replace(o,n);
+ if(typeof D.hosp=="string"){
+  const RD=/^(?:-|[A-Z]{1,3}[¹²³*]?(?:,[A-Z]{1,3}[¹²³*]?)*)$/,CD=w=>RD.test(w)&&/[¹²³*,]/.test(w);let last="";
+  D.hosp=D.hosp.split("\n").map(l=>{const k=l.indexOf(" :: ");if(k<0)return l;const rg=l.slice(0,k),m=rg.match(/^(.+?)\s-\s(.+)$/);
+   if(m&&m[2].split(/\s+/).every(w=>RD.test(w))&&m[2].split(/\s+/).some(CD))return (last?last+" :: ":"")+l.slice(k+4);
+   last=rg;return l}).join("\n")}
+ if(typeof D.cidade=="string")D.cidade=D.cidade.replace(/^(.*\be\s+regi[aã]o)\s+e\s+regi[aã]o$/i,"$1")}
 function lines(t){return String(t||"").split("\n").map(l=>l.trim()).filter(Boolean).map(l=>l.split(";").map(x=>x.trim()))}
 function tot(i){const x=D.faixas.reduce((a,f)=>a+(+f.n||0)*(+f.v[i]||0),0);return x>0?x:num(D.planos[i].total)}
 function vidas(){const x=D.faixas.reduce((a,f)=>a+(+f.n||0),0);return x>0?x:(+D.vidas||0)}
@@ -60,7 +69,8 @@ function render(){
  const rowsF=D.faixas.filter(f=>+f.n>0).map(f=>`<tr><td>${f.f}<td>${f.n}${pls.map((_,i)=>`<td class=r>${brl(f.v[i])}<small style="display:block;color:var(--mut)">${f.n} × ${brl(f.v[i]/1)}</small>`).join("")}</tr>`).join("");
  const cop=p=>{const t=String(p.copart||"").trim();return !t||/^(n|sem)/i.test(t)?"n":/parcial/i.test(t)?"p":"c"};
  const hasCop=pls.some(p=>cop(p)!="n");
- const cost=(p,k)=>{const t=cop(p);if(t=="n")return 0;const f=PF[p.perfil];if(!f)return null;return t=="p"&&k!="ter"?0:f[k]};
+ const copTab=p=>{const v=String(p.perfil||"");if(/^T\d+:\d+$/.test(v)){const[ti,ci]=v.slice(1).split(":").map(Number),T=(D.copT||[])[ti];return T?k=>{const r=T.rows[k];return r&&r.v[ci]!=null?r.v[ci]:undefined}:null}const f=PF[v];return f?k=>f[k]:null};
+ const cost=(p,k)=>{const t=cop(p);if(t=="n")return 0;const g=copTab(p);if(!g)return null;if(t=="p"&&k!="ter")return 0;return g(k)};
  const FV=(D.fav||[]).map(n=>HR.find(h=>h.nm===n)).filter(Boolean);
  const covd=(h,i)=>{const c=String(h.c[i]||"").trim();return !!c&&!/^n[aã]o tem$/i.test(c)};
  const favN=pls.map((_,i)=>FV.filter(h=>covd(h,i)).length),favMax=Math.max(0,...favN);
@@ -75,7 +85,7 @@ function render(){
  ${favHtml}
  ${rowsH?`<section><div class=w><h2>Onde você vai ser atendido</h2><p class=sub>Rede credenciada${cidTxt()?" em <b>"+esc(cidTxt())+"</b>":""}.</p>${filtHtml}<div class=tw><table><thead><tr><th>Hospital${head}</tr></thead><tbody>${rowsH}</tbody></table></div><p class=note style="margin:20px 0 8px"><b>Significado das siglas</b></p>${legHtml}${rowsL?`<details style="margin-top:18px"><summary style="cursor:pointer;font-weight:700">Ver laboratórios (${lines(D.lab).length})</summary><div class=tw style="margin-top:10px"><table><thead><tr><th>Laboratório${head}</tr></thead><tbody>${rowsL}</tbody></table></div></details>`:""}</div></section>`:""}
  ${hasCop?`<section><div class=w><h2>Vale a pena o plano com coparticipação?</h2><p class=sub>Você paga a mensalidade e, quando usa, só uma parte de cada atendimento, sempre com teto por item. Ajuste as quantidades por ano para a realidade da sua família.</p>
- <div class=tw><table><thead><tr><th>O que costuma acontecer<th class=r>Usos por ano${pls.map(p=>`<th class=r>${nm(p)}<small>teto por uso</small>`).join("")}</tr></thead><tbody>${CE.map(([k,n,q],j)=>`<tr><td>${esc(n)}<td class=r><input type=number min=0 class=q data-q="${j}" value="${q}">${pls.map(p=>{const c=cost(p,k);return`<td class=r>${c===null?"—":c===0?"sem custo":(k=="int"?brl(c)+" fixo":"até "+brl(c))}`}).join("")}</tr>`).join("")}</tbody></table></div>
+ <div class=tw><table><thead><tr><th>O que costuma acontecer<th class=r>Usos por ano${pls.map(p=>`<th class=r>${nm(p)}<small>teto por uso</small>`).join("")}</tr></thead><tbody>${CE.map(([k,n,q],j)=>`<tr><td>${esc(n)}<td class=r><input type=number min=0 class=q data-q="${j}" value="${q}">${pls.map(p=>{const c=cost(p,k);return`<td class=r>${c==null?"—":c===0?"sem custo":(k=="int"?brl(c)+" fixo":"até "+brl(c))}`}).join("")}</tr>`).join("")}</tbody></table></div>
  <div class=res id=res></div><p class=note>${pls.some(p=>cop(p)=="p")?"Nos planos com coparticipação parcial, a tabela da operadora prevê cobrança apenas nas terapias. ":""}Valores máximos conforme a tabela da operadora: em muitos atendimentos você paga menos que o teto. Estimativa para comparação, sem garantia de uso.</p></div></section>`:""}
  ${lines(D.extras).length?`<section><div class=w><h2>O que você tem conosco, além do plano</h2><p class=sub>Serviços incluídos, sem custo adicional, enquanto o plano estiver ativo.</p><div class=ex>${lines(D.extras).map(r=>{const s=r.join(";"),k=s.indexOf(":");return`<div><b>${esc(k>0?s.slice(0,k):s)}</b><span>${esc(k>0?s.slice(k+1).trim():"")}</span></div>`}).join("")}</div></div></section>`:""}
  <div class=cta><div class=w><h2>Pronto para fechar?</h2><p>Fale com ${esc(D.corretor)} e garanta as condições desta proposta.</p><a class=btn href="${wa}" target=_blank rel=noopener>Chamar no WhatsApp</a></div></div>`;
@@ -92,8 +102,8 @@ function render(){
   const calc=()=>{const q=CE.map((_,j)=>+$(`[data-q="${j}"]`).value||0);
    $("#res").innerHTML=pls.map((p,i)=>{const t=cop(p),n=`${esc(p.op)} ${esc(pn(p))}`;
     if(t=="n")return`<div class=kv><span>${n}</span><b>${brl(T[i])} (sem coparticipação)</b></div>`;
-    if(!PF[p.perfil])return`<div class=kv><span>${n}</span><b>${brl(T[i])} + uso (tabela não definida)</b></div>`;
-    const u=CE.reduce((a,[k],j)=>a+q[j]*cost(p,k),0)/12;
+    if(!copTab(p))return`<div class=kv><span>${n}</span><b>${brl(T[i])} + uso (tabela não definida)</b></div>`;
+    const u=CE.reduce((a,[k],j)=>a+q[j]*(cost(p,k)||0),0)/12;
     return`<div class=kv><span>${n}: mensalidade + até ${brl(u)}/mês de uso</span><b>até ${brl(T[i]+u)}/mês</b></div>`}).join("")};
   $("#out").querySelectorAll("[data-q]").forEach(i=>i.oninput=calc);calc();
  }
