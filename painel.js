@@ -7,7 +7,7 @@ ev:"Consultas médicas; 30; 12\nExames simples; 24.97; 6\nExames de sangue e uri
 extras:"Serviço de concierge, sem custo: Um canal direto para resolver o que a operadora costuma empurrar para o call center, com apoio na solicitação de reembolso, na aprovação de guias e na liberação de consultas.\nGestão ativa da carteira: Análise anual de preço para manter sempre o melhor plano.\nApoio na declaração de imposto de renda: Auxílio com informes e comprovantes do plano."};
 const STAND=["corretor","whats","extras","bene","legenda","hero","validade"];
 const CFG0=(()=>{const c={};STAND.forEach(k=>c[k]=demo[k]||"");c.validade="7";return c})();
-function blankD(c){return{...c,cliente:"",cidade:"",vidas:"",hosp:"",lab:"",fav:[],msg:"",zapCliente:"",cidSel:null,planos:[{op:"",nome:"",prod:"",acom:"",abr:"",copart:"",hosp:"",labs:"",remb:"",total:0,perfil:""}],faixas:FX.map(f=>({f,n:0,v:[0]}))}}
+function blankD(c){return{...c,cliente:"",cidade:"",vidas:"",hosp:"",lab:"",fav:[],msg:"",zapCliente:"",cidSel:null,copT:[],planos:[{op:"",nome:"",prod:"",acom:"",abr:"",copart:"",hosp:"",labs:"",remb:"",total:0,perfil:""}],faixas:FX.map(f=>({f,n:0,v:[0]}))}}
 const stand=()=>{const c={};STAND.forEach(k=>c[k]=D[k]);return c};
 let CFG=CFG0;try{const s=localStorage.getItem("prop_cfg");if(s)CFG={...CFG0,...JSON.parse(s)}}catch(e){}
 D=blankD(CFG);migra();
@@ -23,7 +23,7 @@ function editor(){
  ${[["op","Operadora"],["nome","Nome do plano"],["prod","Produto"],["acom","Acomodação"],["abr","Abrangência"],["copart","Coparticipação"],["hosp","Nº de hospitais"],["labs","Nº de laboratórios"],["remb","Reembolso"],["total","Total mensal (se não usar faixas)"]].map(([k,l])=>`<div><label>${l}<input data-p="${i}.${k}" value="${esc(p[k])}"></label></div>`).join("")}<div><label>Tabela de coparticipação${perfSel(i,p.perfil)}</label></div></div><small style="color:#666">Para escolher a tabela, confira no painel o teto de consulta e de pronto-socorro do plano.</small></fieldset>`).join("");
  const fx=`<fieldset><legend>Valores por faixa etária</legend><div class=tw><table><thead><tr><th>Faixa<th>Vidas${D.planos.map((p,i)=>`<th>Valor ${esc(p.nome||"plano "+(i+1))}`).join("")}</tr></thead><tbody>
  ${D.faixas.map((f,j)=>`<tr><td>${f.f}<td><input type=number min=0 class=q data-f="${j}.n" value="${f.n}">${D.planos.map((p,i)=>`<td><input type=number step=.01 min=0 data-f="${j}.v${i}" value="${f.v[i]??0}">`).join("")}</tr>`).join("")}</tbody></table></div></fieldset>`;
- e.innerHTML=`<div class=bar><b>Gerador de propostas · v24</b><button id=add>+ plano</button><button id=rm>− plano</button><button id=sv>Salvar e copiar link</button><button id=rs>Resumo para o cliente</button><button id=ls>Minhas propostas</button><button id=nw>Nova cotação</button><button id=lo>Sair</button><button id=pv>Atualizar prévia</button><span id=msg></span></div>
+ e.innerHTML=`<div class=bar><b>Gerador de propostas · v25</b><button id=add>+ plano</button><button id=rm>− plano</button><button id=sv>Salvar e copiar link</button><button id=rs>Resumo para o cliente</button><button id=ls>Minhas propostas</button><button id=nw>Nova cotação</button><button id=lo>Sair</button><button id=pv>Atualizar prévia</button><span id=msg></span></div>
  <div class=w style="padding-top:20px"><fieldset><legend>Importar cotação completa (recomendado)</legend><p style="margin:0 0 8px;font-size:13px;color:#666">Cole o texto do comparativo enviado pelo painel (cliente, planos, valores por faixa e rede credenciada). Substitui planos, valores e rede.</p><textarea id=cp style="min-height:110px" placeholder="Cole aqui o comparativo completo"></textarea><p><button id=cpbtn type=button>Importar cotação completa</button></p><div id=diag style="font-size:13px;margin-top:8px"></div></fieldset><fieldset><legend>Importar por tela do plano (traz nº de hospitais e laboratórios)</legend><p style="margin:0 0 8px;font-size:13px;color:#666">Em cada plano da cotação, clique em "Ver detalhes", selecione a página (Ctrl+A), copie e cole em um campo abaixo. Traz operadora, valores por faixa, vidas, hospitais e laboratórios.</p><div class=g>${[0,1,2].map(i=>`<div><label>Plano ${i+1}<textarea id=pl${i} style="min-height:70px" placeholder="Cole a tela do plano ${i+1}"></textarea></label></div>`).join("")}</div><p><button id=plbtn type=button>Importar planos</button></p></fieldset><fieldset><legend>Importação rápida (só totais, tela da cotação)</legend><p style="margin:0 0 8px;font-size:13px;color:#666">Cole a tela com os cards dos planos. Substitui os planos atuais.</p><div class=g><div><label>Operadora<input id=impop value="Amil Saúde"></label></div></div><textarea id=imp placeholder="Cole aqui o texto copiado da cotação"></textarea><p><button id=impbtn type=button>Importar</button></p></fieldset><fieldset><legend>Imagem de capa (opcional)</legend><div class=g><div><label>Endereço da imagem (ex.: capa.jpg ou https://...)<input data-k="hero" placeholder="capa.jpg" value="${esc(D.hero)}"></label></div></div><p style="margin:4px 0 0;font-size:13px;color:#666">Use uma foto horizontal, com as pessoas à direita e espaço livre à esquerda para o texto. Se o arquivo estiver no mesmo repositório, basta o nome dele.</p></fieldset><fieldset><legend>Cliente e corretor</legend><div class=g>
  ${[["cliente","Nome do cliente"],["cidade","Cidade da rede"],["vidas","Total de vidas (se não usar faixas)"],["corretor","Seu nome"],["whats","Seu WhatsApp (com DDD, com ou sem 55)"],["zapCliente","WhatsApp do cliente (opcional, só para enviar o resumo)"],["validade","Validade do link em dias (vazio = sem prazo)"],["msg","Mensagem para o cliente (opcional, só no resumo)"]].map(([k,l])=>`<div><label>${l}<input data-k="${k}" value="${esc(D[k])}"></label></div>`).join("")}</div></fieldset>
  ${pl}${fx}
@@ -48,22 +48,24 @@ function editor(){
  $("#cidnone",e).onclick=()=>{D.cidSel=[];save();refreshCid();refreshFav();render()};
  $("#add",e).onclick=()=>{if(D.planos.length<3){D.planos.push({op:"",nome:"",acom:"",abr:"",copart:"",remb:""});D.faixas.forEach(f=>f.v.push(0));save();editor();render()}};
  $("#rm",e).onclick=()=>{if(D.planos.length>1){D.planos.pop();D.faixas.forEach(f=>f.v.pop());save();editor();render()}};
- $("#cpbtn",e).onclick=()=>{const r=parseCompleta($("#cp",e).value);
+ $("#cpbtn",e).onclick=()=>{const raw=$("#cp",e).value,r=parseCompleta(raw);
   if(!r||!r.planos.length){$("#msg").textContent="Não reconheci o comparativo colado.";return}
   const tot0=r.planos.length,N=Math.min(3,r.planos.length);r.planos=r.planos.slice(0,N);r.faixas.forEach(x=>x.v=x.v.slice(0,N));
   const so=r.qtds.length&&r.qtds.length==r.faixas.length?{n:r.qtds,amb:false,fromDoc:true}:solveN(r),old=D.planos;
   D.planos=r.planos.map(q=>{const o=old.find(x=>x.nome===q.nome)||{};return{op:q.op,nome:q.nome,prod:q.prod,acom:q.acom,abr:o.abr||"",perfil:o.perfil||"",copart:q.copart,hosp:o.hosp||"",labs:o.labs||"",remb:o.remb||"",total:q.total}});
+  D.copT=parseCopTables(raw);const maps=[];
+  D.planos.forEach(q=>{if(/^T/.test(q.perfil||""))q.perfil="";if(!q.perfil){const mp=mapCop(q);if(mp){q.perfil=mp.v;maps.push(q.nome+" → "+mp.col)}}});
   D.faixas.forEach(f=>{f.n=0;f.v=D.planos.map(()=>0)});
   r.faixas.forEach((x,k)=>{const f=D.faixas.find(z=>z.f==x.f);if(f){f.v=x.v;f.n=so?so.n[k]:0}});
   D.vidas=so?so.n.reduce((a,b)=>a+b,0):D.vidas;
   if(r.cliente)D.cliente=r.cliente;
-  const cs=[...new Set(r.hosp.map(h=>(h.reg||"").split(" - ")[0]).filter(Boolean))];if(cs.length)D.cidade=cs.length==1?cs[0]:cs[0]+" e região";
+  const cs=[...new Set(r.hosp.map(h=>(h.reg||"").split(" - ")[0]).filter(Boolean))];if(cs.length)D.cidade=cs.length==1||/ e regi[aã]o$/i.test(cs[0])?cs[0]:cs[0]+" e região";
   const fm=c=>c.slice(0,N).map(z=>z=="-"?"não tem":z).join("; ");
   D.cidSel=null;D.hosp=r.hosp.map(h=>(h.reg?h.reg+" :: ":"")+h.name+(h.b?" — "+h.b:"")+"; "+fm(h.c)).join("\n");
   D.lab=r.lab.map(h=>h.name+"; "+fm(h.c)).join("\n");
   const cc=new Map();parseHosp().forEach(h=>cc.set(h.cy,(cc.get(h.cy)||0)+1));
   const regs=[...new Set(r.hosp.map(h=>h.reg).filter(Boolean))],sus=s=>s.length>38||/[,.;:]/.test(s)||/^[a-zà-ú]/.test(s),bad=[...new Set([...cc.keys(),...regs].filter(sus))];
-  LASTDIAG=`<b>Conferência da importação:</b> ${N} plano(s)${tot0>N?` (o comparativo tem ${tot0}; só os 3 primeiros foram usados)`:""} · ${r.hosp.length} hospitais · ${cc.size} cidades · ${r.lab.length} laboratórios · vidas: ${D.vidas||"não identificadas"}.<br>Títulos de região lidos: ${regs.length?regs.map(esc).join(" | "):"nenhum"}.`
+  LASTDIAG=`<b>Conferência da importação:</b> ${N} plano(s)${tot0>N?` (o comparativo tem ${tot0}; só os 3 primeiros foram usados)`:""} · ${r.hosp.length} hospitais · ${cc.size} cidades · ${r.lab.length} laboratórios · vidas: ${D.vidas||"não identificadas"}.<br>Títulos de região lidos: ${regs.length?regs.map(esc).join(" | "):"nenhum"}.<br>Coparticipação: ${D.copT.length?D.copT.map(t=>esc(t.tag||"tabela")+" ("+t.cols.length+" colunas)").join(" | "):"nenhuma tabela reconhecida no texto (planos Amil usam as tabelas padrão)"}${maps.length?" · ligados: "+maps.map(esc).join(" | "):""}.`
    +(!r.hosp.length?`<br><span style="color:#b00"><b>Atenção:</b> nenhum hospital foi reconhecido.</span>`:"")
    +(cc.has("Outras cidades")?`<br><span style="color:#b00"><b>Atenção:</b> ${cc.get("Outras cidades")} hospital(is) sem cidade identificada (aparecem como "Outras cidades").</span>`:"")
    +(bad.length?`<br><span style="color:#b00"><b>Atenção:</b> estes itens parecem frases e não cidades: ${bad.map(esc).join(" | ")}</span>`:"");
@@ -134,6 +136,30 @@ function solveN(r){const F=r.faixas,T=r.planos.map(p=>p.total);if(!F.length||!T.
  if(!sol.length)return null;
  const tv=a=>a.reduce((x,y)=>x+y,0);sol.sort((a,b)=>tv(a)-tv(b));
  return{n:sol[0],amb:sol.length>1}}
+function mapCop(p){const pw=nz(p.nome).split(/\s+/),po=nz(p.op);let best=null;
+ (D.copT||[]).forEach((T,ti)=>{if(T.tag&&po&&!nz(T.tag).includes(po))return;
+  T.cols.forEach((col,ci)=>{const cw=nz(col).split(/\s+/);if(cw.length<=pw.length&&cw.every((w,i)=>w===pw[i])&&(!best||cw.length>best.n))best={v:"T"+ti+":"+ci,n:cw.length,col}})});
+ return best}
+function parseCopTables(t){
+ const L=String(t).normalize("NFC").replace(/[\u00a0\u2007\u202f\u200b]/g," ").split("\n").map(x=>x.replace(/[ \t]+/g," ").trim()).filter(Boolean);
+ const canon=l=>{l=nz(l);return /internac/.test(l)?"int":/pronto|\bps\b|hospitalar/.test(l)?"ps":/fisio|fono|nutri|psico|ocupacional|^terapias?\b/.test(l)?"ter":/complementares a|exames?.*basic/.test(l)?"eb":/complementares b|exames?.*especia/.test(l)?"ee":/procedimentos?.*especia/.test(l)?"pe":/procedimentos?.*(basic|ambulator)/.test(l)?"pb":/consulta/.test(l)?"cons":""};
+ const FTR=/^Informativo Referencial|assinatura do contrato|n[aã]o vinculando|reservamos o direito|eventuais erros/i;
+ const out=[];let tag="";
+ for(let i=0;i<L.length;i++){let m=L[i].match(/^Informa[cç][õo]es adicionais sobre o plano (.+)$/i);if(m){tag=m[1];continue}
+  m=L[i].match(/^Procedimentos?\s+(?:Percentual\s+)?([^$]+)$/i);if(!m||/\d/.test(m[1]))continue;
+  const cols=m[1].trim().split(/\s+/),rows=[];let lab="",pct=null;
+  for(let j=i+1;j<L.length;j++){const y=L[j];
+   if(FTR.test(y))continue;
+   if(/^\*|^Regras|^Mais informa|^Exemplos|^Grupos?\s/i.test(y))break;
+   if(/^\d+%$/.test(y)){pct=parseInt(y);continue}
+   const mm=y.match(/^(.*?)\s*((?:R\$\s*[\d.]+,\d{2}\s*)+)$/);
+   if(mm){const v=[...mm[2].matchAll(/R\$\s*([\d.]+,\d{2})/g)].map(z=>num(z[1])),l=(mm[1]||lab).replace(/\*+/g,"").replace(/Valor fixo/i,"").trim();rows.push({l,pct:/valor fixo/i.test(mm[1]||"")?null:pct,v});lab="";continue}
+   if(rows.length&&y.length>45)break;
+   lab=y}
+  if(rows.length&&rows.every(r=>r.v.length==rows[0].v.length)&&cols.length==rows[0].v.length){
+   const by={};rows.forEach(r=>{const k=canon(r.l);if(k&&!by[k])by[k]={l:r.l,pct:r.pct,v:r.v}});
+   if(Object.keys(by).length)out.push({tag,cols,rows:by})}}
+ return out}
 function parseCompleta(t){
  const SK=/^(Informativo Referencial|corrigir eventuais|eventuais erros|dará apenas|Rede Credenciada|Principais hospitais)/i,HEAD=/^([A-ZÀ-Ú][^-]{2,30} - (Centro|Zona (Norte|Sul|Leste|Oeste))|ABCD|Grande (SP|São Paulo)|Baixada.*|.+ e Regi[aã]o|Litoral.*)$/i,FT=/assinatura do contrato|n[aã]o vinculando|reservamos o direito|eventuais erros/i;
  const L=String(t).normalize("NFC").replace(/[\u00a0\u2007\u202f\u200b]/g," ").replace(/\[([^\]]*)\]\([^)]*\)/g,"$1").split("\n").map(x=>x.replace(/[ \t]+/g," ").trim()).filter(x=>x&&x.length<=70&&!SK.test(x)&&!FT.test(x));
@@ -142,7 +168,8 @@ function parseCompleta(t){
  const r={cliente:L.find(x=>!/^\d+\s*x$/i.test(x))||"",qtds:L.slice(0,ig).filter(x=>/^\d+\s*x$/i.test(x)).map(x=>parseInt(x)),planos:[],faixas:[],hosp:[],lab:[]};
  const hd=[L[ig].replace(/^Geral\s+/i,""),...L.slice(ig+1,im)];
  for(let k=0;k<hd.length;k+=2)r.planos.push({nome:hd[k],op:hd[k+1]||"",prod:"",acom:"",copart:"",total:0});
- const n=r.planos.length,V=/^[\d.]+,\d{2}$/,UF=/^(SP|RJ|MG|PR|SC|RS|BA|GO|DF|ES|PE|CE|MT|MS)[¹²³]?$/,C={test:z=>/^(?:-|[A-Z]{1,3}[¹²³]?(?:,[A-Z]{1,3}[¹²³]?)*)$/.test(z)&&!z.split(",").some(k=>UF.test(k))};
+ const n=r.planos.length,V=/^[\d.]+,\d{2}$/,UF=/^(SP|RJ|MG|PR|SC|RS|BA|GO|DF|ES|PE|CE|MT|MS)[¹²³]?$/,C={test:z=>/^(?:-|[A-Z]{1,3}[¹²³*]?(?:,[A-Z]{1,3}[¹²³*]?)*)$/.test(z)&&!z.split(",").some(k=>UF.test(k))};
+ const CD=z=>C.test(z)&&/[¹²³*,]/.test(z),BR=z=>/\s-\s/.test(z)&&z.split(/\s+/).some(CD);
  const sp=s=>{const w=s.split(/\s+/).filter(Boolean);if(!w.length||w.length%n)return Array(n).fill("");const z=w.length/n;return r.planos.map((_,i)=>w.slice(i*z,i*z+z).join(" "))};
  let mode="h",tdone=false,buf=[],reg="";const nms=r.planos.map(q=>q.nome),uq=[...new Set(nms)],nc=uq.length,col=nms.map(x=>uq.indexOf(x)),HDR=uq.join(" ");
  for(let k=im;k<L.length;k++){const x=L[k];let m;
@@ -158,8 +185,8 @@ function parseCompleta(t){
   const w=x.split(/\s+/);
   if(w.length>=nc&&w.slice(-nc).every(z=>C.test(z))){const pre=w.slice(0,-nc).join(" "),c0=w.slice(-nc),c=col.map(j=>c0[j]);
    if(mode=="l"){if(pre)r.lab.push({name:pre,c})}
-   else{buf=buf.filter(z=>HEAD.test(z)||isHead(z)?(reg=z,false):true);const need=pre?1:2;
-    if(buf.length>=need){if(buf.length>need)reg=buf[buf.length-need-1];
+   else{buf=buf.filter(z=>(HEAD.test(z)||isHead(z))&&!BR(z)?(reg=z,false):true);const need=pre?1:2;
+    if(buf.length>=need){if(buf.length>need&&!BR(buf[buf.length-need-1]))reg=buf[buf.length-need-1];
      r.hosp.push({name:pre?buf[buf.length-1]:buf[buf.length-2],b:pre||buf[buf.length-1],c,reg})}
     else if(!pre&&buf.length==1)r.hosp.push({name:buf[0],b:"",c,reg});else if(pre&&!buf.length)r.hosp.push({name:pre,b:"",c,reg})}
    buf=[]}
@@ -202,7 +229,7 @@ async function listar(){const d=$("#dlg"),c=$("#dlgc");c.innerHTML="Carregando�
    if(a=="fechar"){d.close();return}
    if(a=="link"){await copiar(linkCliente(id));aviso("Link copiado.");return}
    if(a=="del"){if(confirm("Apagar esta proposta? O link enviado ao cliente deixará de funcionar.")){await FB.remove(id);if(CUR.id==id)CUR={id:null,novo:true};listar()}return}
-   const r=await FB.load(id);D=r.D;D.validade=r.dias||"";CUR=a=="dup"?{id:null,novo:true}:{id,novo:false};
+   const r=await FB.load(id);D=r.D;D.validade=r.dias||"";migra();CUR=a=="dup"?{id:null,novo:true}:{id,novo:false};
    LASTDIAG="";save();d.close();editor();render();aviso(a=="dup"?"Cópia aberta: salve para gerar um novo link.":"Proposta aberta.")};
  }catch(e){c.textContent="Erro ao listar: "+(e.code||e.message)}}
 window.entrar=async()=>{const m=$("#lmsg");m.textContent="";
@@ -212,4 +239,4 @@ window.onAuth=u=>{const l=$("#login"),e=$("#ed"),o=$("#out");
  l.hidden=true;e.hidden=false;o.hidden=false;
  if(window._st)return;window._st=1;
  const id=new URLSearchParams(location.search).get("id");
- (id?FB.load(id).then(r=>{D=r.D;D.validade=r.dias||"";CUR={id,novo:false}}).catch(()=>{}):Promise.resolve()).finally(()=>{editor();render()})};
+ (id?FB.load(id).then(r=>{D=r.D;D.validade=r.dias||"";migra();CUR={id,novo:false}}).catch(()=>{}):Promise.resolve()).finally(()=>{editor();render()})};
