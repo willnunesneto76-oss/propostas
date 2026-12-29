@@ -35,15 +35,9 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 const $=(s,r=document)=>r.querySelector(s);
 function waNum(n){n=String(n).replace(/\D/g,"");return n.length>=12&&n.startsWith("55")?n:"55"+n}
 function migra(){const o="Um canal direto para resolver o que a operadora costuma empurrar para o call center.",n="Um canal direto para resolver o que a operadora costuma empurrar para o call center, com apoio na solicitação de reembolso, na aprovação de guias e na liberação de consultas.";
- if(typeof D.extras=="string"&&D.extras.includes(o)&&!D.extras.includes("liberação de consultas"))D.extras=D.extras.replace(o,n);
- if(typeof D.hosp=="string"){
-  const RD=/^(?:-|[A-Z]{1,3}[¹²³*]?(?:,[A-Z]{1,3}[¹²³*]?)*)$/,CD=w=>RD.test(w)&&/[¹²³*,]/.test(w);let last="";
-  D.hosp=D.hosp.split("\n").map(l=>{const k=l.indexOf(" :: ");if(k<0)return l;const rg=l.slice(0,k),m=rg.match(/^(.+?)\s-\s(.+)$/);
-   if(m&&m[2].split(/\s+/).every(w=>RD.test(w))&&m[2].split(/\s+/).some(CD))return (last?last+" :: ":"")+l.slice(k+4);
-   last=rg;return l}).join("\n")}
- if(typeof D.cidade=="string")D.cidade=D.cidade.replace(/^(.*\be\s+regi[aã]o)\s+e\s+regi[aã]o$/i,"$1")}
+ if(typeof D.extras=="string"&&D.extras.includes(o)&&!D.extras.includes("liberação de consultas"))D.extras=D.extras.replace(o,n)}
 function lines(t){return String(t||"").split("\n").map(l=>l.trim()).filter(Boolean).map(l=>l.split(";").map(x=>x.trim()))}
-function tot(i){const x=D.faixas.reduce((a,f)=>a+(+f.n||0)*(+f.v[i]||0),0);return x>0?x:num(D.planos[i].total)}
+function tot(i){const quoted=num(D.planos[i].total);if(quoted>0)return quoted;return D.faixas.reduce((a,f)=>a+(+f.n||0)*(+f.v[i]||0),0)}
 function vidas(){const x=D.faixas.reduce((a,f)=>a+(+f.n||0),0);return x>0?x:(+D.vidas||0)}
 function num(x){x=String(x??"").trim();if(x.includes(","))x=x.replace(/\./g,"").replace(",",".");return parseFloat(x)||0}
 function render(){
