@@ -59,7 +59,7 @@ function editor(){
   r.faixas.forEach((x,k)=>{const f=D.faixas.find(z=>z.f==x.f);if(f){f.v=x.v;f.n=so?so.n[k]:0}});
   D.vidas=so?so.n.reduce((a,b)=>a+b,0):D.vidas;
   if(r.cliente)D.cliente=r.cliente;
-  const cs=[...new Set(r.hosp.map(h=>(h.reg||"").split(" - ")[0]).filter(Boolean))];if(cs.length)D.cidade=cs.length==1||/ e regi[aã]o$/i.test(cs[0])?cs[0]:cs[0]+" e região";
+  const cs=[...new Set(r.hosp.map(h=>(h.reg||"").split(" - ")[0]).filter(Boolean))];if(cs.length)D.cidade=cs.length==1?cs[0]:cs[0]+" e região";
   const fm=c=>c.slice(0,N).map(z=>z=="-"?"não tem":z).join("; ");
   D.cidSel=null;D.hosp=r.hosp.map(h=>(h.reg?h.reg+" :: ":"")+h.name+(h.b?" — "+h.b:"")+"; "+fm(h.c)).join("\n");
   D.lab=r.lab.map(h=>h.name+"; "+fm(h.c)).join("\n");
@@ -168,8 +168,7 @@ function parseCompleta(t){
  const r={cliente:L.find(x=>!/^\d+\s*x$/i.test(x))||"",qtds:L.slice(0,ig).filter(x=>/^\d+\s*x$/i.test(x)).map(x=>parseInt(x)),planos:[],faixas:[],hosp:[],lab:[]};
  const hd=[L[ig].replace(/^Geral\s+/i,""),...L.slice(ig+1,im)];
  for(let k=0;k<hd.length;k+=2)r.planos.push({nome:hd[k],op:hd[k+1]||"",prod:"",acom:"",copart:"",total:0});
- const n=r.planos.length,V=/^[\d.]+,\d{2}$/,UF=/^(SP|RJ|MG|PR|SC|RS|BA|GO|DF|ES|PE|CE|MT|MS)[¹²³]?$/,C={test:z=>/^(?:-|[A-Z]{1,3}[¹²³*]?(?:,[A-Z]{1,3}[¹²³*]?)*)$/.test(z)&&!z.split(",").some(k=>UF.test(k))};
- const CD=z=>C.test(z)&&/[¹²³*,]/.test(z),BR=z=>/\s-\s/.test(z)&&z.split(/\s+/).some(CD);
+ const n=r.planos.length,V=/^[\d.]+,\d{2}$/,UF=/^(SP|RJ|MG|PR|SC|RS|BA|GO|DF|ES|PE|CE|MT|MS)[¹²³]?$/,C={test:z=>/^(?:-|[A-Z]{1,3}[¹²³]?(?:,[A-Z]{1,3}[¹²³]?)*)$/.test(z)&&!z.split(",").some(k=>UF.test(k))};
  const sp=s=>{const w=s.split(/\s+/).filter(Boolean);if(!w.length||w.length%n)return Array(n).fill("");const z=w.length/n;return r.planos.map((_,i)=>w.slice(i*z,i*z+z).join(" "))};
  let mode="h",tdone=false,buf=[],reg="";const nms=r.planos.map(q=>q.nome),uq=[...new Set(nms)],nc=uq.length,col=nms.map(x=>uq.indexOf(x)),HDR=uq.join(" ");
  for(let k=im;k<L.length;k++){const x=L[k];let m;
@@ -179,14 +178,14 @@ function parseCompleta(t){
   if(/^Coparticipa[cç][aã]o\s/i.test(x)){const rs=x.replace(/^Coparticipa[cç][aã]o\s+/i,""),m2=rs.match(/(?:Sem\s+Coparticipa[cç][aã]o|Parcial|Completa|Total)(?:\s+\d+%)?/gi),p=m2&&m2.length==n?m2:sp(rs);r.planos.forEach((q,i)=>q.copart=/^sem/i.test(p[i])?"Não":p[i]);continue}
   if(m=x.match(/^(\d+)\s*a\s*(\d+)\s+(.+)$/)){const v=m[3].split(/\s+/);if(v.length==n&&v.every(z=>V.test(z))){r.faixas.push({f:`${+m[1]}-${+m[2]}`,v:v.map(num)});continue}}
   if(m=x.match(/^(\d+)\s*(?:anos\s*)?(?:ou mais|\+)\s+(.+)$/i)){const v=m[2].split(/\s+/);if(v.length==n&&v.every(z=>V.test(z))){r.faixas.push({f:`${+m[1]}+`,v:v.map(num)});continue}}
-  if(!tdone&&r.faixas.length){const v=x.split(/\s+/);if(v.length==n&&v.every(z=>V.test(z))){r.planos.forEach((q,i)=>q.total=num(v[i]));tdone=true;continue}}
+  if(r.faixas.length){const v=x.split(/\s+/);if(v.length==n&&v.every(z=>V.test(z))){r.planos.forEach((q,i)=>q.total=num(v[i]));tdone=true;continue}}
   if(/^Laborat[óo]rios$/i.test(x)){mode="l";buf=[];continue}
   if(x===HDR)continue;
   const w=x.split(/\s+/);
   if(w.length>=nc&&w.slice(-nc).every(z=>C.test(z))){const pre=w.slice(0,-nc).join(" "),c0=w.slice(-nc),c=col.map(j=>c0[j]);
    if(mode=="l"){if(pre)r.lab.push({name:pre,c})}
-   else{buf=buf.filter(z=>(HEAD.test(z)||isHead(z))&&!BR(z)?(reg=z,false):true);const need=pre?1:2;
-    if(buf.length>=need){if(buf.length>need&&!BR(buf[buf.length-need-1]))reg=buf[buf.length-need-1];
+   else{buf=buf.filter(z=>HEAD.test(z)||isHead(z)?(reg=z,false):true);const need=pre?1:2;
+    if(buf.length>=need){if(buf.length>need)reg=buf[buf.length-need-1];
      r.hosp.push({name:pre?buf[buf.length-1]:buf[buf.length-2],b:pre||buf[buf.length-1],c,reg})}
     else if(!pre&&buf.length==1)r.hosp.push({name:buf[0],b:"",c,reg});else if(pre&&!buf.length)r.hosp.push({name:pre,b:"",c,reg})}
    buf=[]}
@@ -208,12 +207,11 @@ async function salvar(){
  try{await FB.save(CUR.id,D,+D.validade||0,CUR.novo);CUR.novo=false;save();return linkCliente(CUR.id)}
  catch(e){aviso("Não consegui salvar: "+(e.code||e.message));return null}}
 function resumoTxt(link){
- const dinheiro=n=>"R$ "+(+n||0).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
  const t=[];t.push("Cotação realizada para:",D.cliente||"","");
  if(D.msg)t.push("Mensagem:",D.msg,"");
  D.planos.forEach((p,i)=>{const c=String(p.copart||"").trim(),r=String(p.remb||"").trim();
   const partes=[p.nome,p.acom,p.abr,!c?"":/^(n|sem)/i.test(c)?"Sem copart.":"Copart. "+c,!r||/^(n|x)/i.test(r)?"":/^s/i.test(r)?"Reembolso":"Reembolso "+r].filter(Boolean);
-  t.push(`*Opção ${i+1} - ${p.op}*`,partes.join(" | "),"Total: *"+dinheiro(tot(i))+"*","")});
+  t.push(`Opção ${i+1} - ${p.op}`,partes.join(" | "),"Total: R$ "+tot(i).toFixed(2),"")});
  t.push("Link da Cotação:",link,"","Clique no link acima para visualizar a cotação completa com todos os detalhes dos planos, incluindo descrição dos valores, hospitais, laboratórios e mais informações");
  return t.join("\n")}
 function abrirResumo(u){const d=$("#dlg"),c=$("#dlgc"),txt=resumoTxt(u);
@@ -230,7 +228,7 @@ async function listar(){const d=$("#dlg"),c=$("#dlgc");c.innerHTML="Carregando�
    if(a=="fechar"){d.close();return}
    if(a=="link"){await copiar(linkCliente(id));aviso("Link copiado.");return}
    if(a=="del"){if(confirm("Apagar esta proposta? O link enviado ao cliente deixará de funcionar.")){await FB.remove(id);if(CUR.id==id)CUR={id:null,novo:true};listar()}return}
-   const r=await FB.load(id);D=r.D;D.validade=r.dias||"";migra();CUR=a=="dup"?{id:null,novo:true}:{id,novo:false};
+   const r=await FB.load(id);D=r.D;D.validade=r.dias||"";CUR=a=="dup"?{id:null,novo:true}:{id,novo:false};
    LASTDIAG="";save();d.close();editor();render();aviso(a=="dup"?"Cópia aberta: salve para gerar um novo link.":"Proposta aberta.")};
  }catch(e){c.textContent="Erro ao listar: "+(e.code||e.message)}}
 window.entrar=async()=>{const m=$("#lmsg");m.textContent="";
@@ -240,4 +238,4 @@ window.onAuth=u=>{const l=$("#login"),e=$("#ed"),o=$("#out");
  l.hidden=true;e.hidden=false;o.hidden=false;
  if(window._st)return;window._st=1;
  const id=new URLSearchParams(location.search).get("id");
- (id?FB.load(id).then(r=>{D=r.D;D.validade=r.dias||"";migra();CUR={id,novo:false}}).catch(()=>{}):Promise.resolve()).finally(()=>{editor();render()})};
+ (id?FB.load(id).then(r=>{D=r.D;D.validade=r.dias||"";CUR={id,novo:false}}).catch(()=>{}):Promise.resolve()).finally(()=>{editor();render()})};
